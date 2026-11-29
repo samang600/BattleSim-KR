@@ -122,7 +122,7 @@ export async function runPalace() {
 		if (go === 'rest') return;
 		if (go === 'quit') { remove(key); return; }
 		const res = await battle({
-			gen: 9, doubles: isDoubles(fmt), aiSkill: opp.skill, bg: (maven ? 'champion' : 'palace') as any, label: `배틀팰리스 ${no}번째`, ruleId, cheat, noRecord: cheat, music: (maven ? 'boss' : 'palace') as any,
+			gen: 9, doubles: isDoubles(fmt), aiSkill: opp.skill, bg: (maven ? 'champion' : 'palace') as any, label: `배틀팰리스 ${no}번째`, stake: { name: '배틀팰리스', drop: key, rec: cheat ? undefined : key }, ruleId, cheat, noRecord: cheat, music: (maven ? 'boss' : 'palace') as any,
 			auto: (b, req) => palaceChoice(b, req, 'p1'), p2Auto: (b, req) => palaceChoice(b, req, 'p2'), autoMsg: '포켓몬이 스스로 판단해서 싸우고 있다!',
 			p1: { name: playerName(), team: state.team, sprite: playerSprite() }, p2: { name: opp.name, title: opp.title, team: opp.team, line: opp.line, sprite: opp.sprite, lines: { intro: opp.line, ...opp.lines } },
 		});
@@ -214,7 +214,7 @@ export async function runIppitsu() {
 		const ruleParts = ruleById(loadSettings().battleRule).id.split('.');
 		if (final && !ruleParts[0].split('_')[0].includes('t')) ruleParts[0] = ruleParts[0].replace(/^([a-z]*)/, '$1t');
 		const res = await battle({
-			gen: 9, doubles: false, aiSkill: opp.skill, bg: (final ? 'champion' : 'tower') as any, label: `일필도 ${no}번째`, music: (final ? 'boss' : opp.music) as any,
+			gen: 9, doubles: false, aiSkill: opp.skill, bg: (final ? 'champion' : 'tower') as any, label: `일필도 ${no}번째`, stake: { name: '일필도', drop: key, rec: key }, music: (final ? 'boss' : opp.music) as any,
 			...(final ? { ruleId: ruleParts.join('.'), p2Auto: (b: any, req: any) => {
 				if (teraDone || !req?.active?.[0]?.canTerastallize) return null;
 				teraDone = true;
@@ -321,7 +321,7 @@ export async function runDaily() {
 			opponent={{ name: `${opp.title} ${opp.name}`, team: opp.team }} onBack={() => r(BACK)} onDone={r} />);
 		if (picked === BACK) continue;   // 승부 전 화면으로
 		const oppPick = aiPickEntry(opp.team, d.rental, n, d.doubles, opp.skill, false);
-		const res = await battle({ gen: 9, doubles: d.doubles, aiSkill: opp.skill, bg: 'daily' as any, music: (i === 6 ? 'boss' : 'daily') as any, label: `오늘의 도전 ${i + 1}번째`,
+		const res = await battle({ gen: 9, doubles: d.doubles, aiSkill: opp.skill, bg: 'daily' as any, music: (i === 6 ? 'boss' : 'daily') as any, label: `오늘의 도전 ${i + 1}번째`, stake: { name: '오늘의 도전', drop: DAILY_KEY },
 			p1: { name: playerName(), team: picked.map(cloneSet), sprite: playerSprite() }, p2: { name: opp.name, title: opp.title, team: oppPick, preview: opp.team, sprite: opp.sprite, line: opp.lines.intro, lines: opp.lines } });
 		if (!res.win) { ended = 'lose'; break; }
 		r0.idx++; save(DAILY_KEY, r0);
@@ -367,7 +367,7 @@ async function gauntlet(title: string, list: NamedTrainer[], run: RushRun): Prom
 		if (picked === BACK) continue;   // 승부 전 화면으로 (쉬기·그만두기 가능)
 		const strong = ['champion', 'boss', 'hero'].includes(t.role);
 		const skill = run.hard ? 0.97 : strong ? 0.92 : t.role === 'elite' ? 0.88 : 0.8;
-		const res = await battle({ gen: 9, doubles: false, aiSkill: skill, bg: (last || t.role === 'champion' ? 'champion' : 'rush') as any, label: `${title} ${run.idx + 1}/${list.length}`,
+		const res = await battle({ gen: 9, doubles: false, aiSkill: skill, bg: (last || t.role === 'champion' ? 'champion' : 'rush') as any, label: `${title} ${run.idx + 1}/${list.length}`, stake: { name: title, drop: RUSH_KEY },
 			music: (last ? namedMusic(t) : 'rush') as any,
 			p1: { name: playerName(), team: picked, sprite: playerSprite() }, p2: { name: t.name, title: namedTitle(t), team: aiPickEntry(oppTeam, run.team, 3, false, skill, true), preview: oppTeam, line: t.line, sprite: namedSprite(t), lines: namedLines(t) } });
 		if (!res.win) {

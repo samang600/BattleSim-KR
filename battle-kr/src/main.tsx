@@ -13,7 +13,7 @@ import { runChampions } from './champions';
 import { replaySession } from './online';
 import { cloudInfo, cloudUpload, cloudFetch, cloudApply, fmtCode, cleanCode, DEVICE_ONLY, cloudAutoInit, cloudAutoSave, setCloudAuto } from './cloud';
 import { onBattleEnd } from './battle-hooks';
-import { runTower, runFactory, runPWT, runNamed, runFree, runRank, rankLabel, settleRankPending, settleSeason, seasonOf } from './modes';
+import { runTower, runFactory, runPWT, runNamed, runFree, runRank, rankLabel, settleRankPending, settleLive, settleSeason, seasonOf } from './modes';
 import { runPalace, runIppitsu, runDaily, runBossRush, todayDaily } from './frontier';
 import { loadStats, ACHIEVEMENTS, checkAchievements, symBest, type SymbolKind } from './stats';
 import { TrainerBook, SymbolIcon } from './ui/book';
@@ -778,7 +778,10 @@ checkAchievements(true);
 // 클라우드 자동 저장: 켤 때 새 세이브 확인 · 배틀 뒤와 몇 분마다 올림 (설정 › 클라우드 백업에서 켬)
 cloudAutoInit({ ask: (t, m, ok, cancel) => confirmBox(t, m, ok, cancel), toast, idle: () => !document.querySelector('.battle') && !document.querySelector('.modal-bg') });
 onBattleEnd(() => { setTimeout(() => void cloudAutoSave(), 4000); });
+// 연승이 걸린 배틀을 끝내지 않고 닫았으면 패배로 처리하고 알림
+const liveNote = settleLive();
 render(<App />, document.getElementById('app')!);
+if (liveNote) setTimeout(() => toast(liveNote), 1500);
 
 // ── 앱 화면 자동 업데이트 (안드로이드 MainActivity·OtaCore) ──
 // 화면이 떴다고 알림(새 화면이 시작에 두 번 실패하면 앱이 되돌림) · 새 화면을 받아 두었으면 다시 시작할지 물어봄 (배틀 중이면 끝난 뒤에)

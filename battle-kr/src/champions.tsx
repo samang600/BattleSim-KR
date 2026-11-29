@@ -190,7 +190,7 @@ function teamOk(S: CSave) {
 }
 interface Opp { name: string; title?: string; sprite?: string; team: PSet[]; skill: number; line?: string; music?: string }
 /** 엔트리를 고르고 한 판 (상대도 6마리 중에서 골라 나옴). 못 싸우면 null */
-async function fight(S: CSave, mine: PSet[], opp: Opp, rot: { rule: string; doubles: boolean; pick: number; name: string }, label: string, bg: string): Promise<boolean | null> {
+async function fight(S: CSave, mine: PSet[], opp: Opp, rot: { rule: string; doubles: boolean; pick: number; name: string }, label: string, bg: string, stake?: any): Promise<boolean | null> {
 	const rule = ruleById(rot.rule);
 	const bad = teamRuleIssues(rule, mine), ok = mine.filter(s => !bad.some(b => b.species === s.species));
 	if (bad.length) toast(`지금 규칙(${rot.name})에 나갈 수 없음: ${[...new Set(bad.map(b => speciesKo(b.species) + (b.kind === 'item' ? `(${itemKo(b.item || '')})` : '')))].join(' · ')}`);
@@ -206,7 +206,7 @@ async function fight(S: CSave, mine: PSet[], opp: Opp, rot: { rule: string; doub
 	}
 	const foe = opp.team.length > rot.pick ? aiPickEntry(opp.team, entry, rot.pick, rot.doubles, opp.skill) : opp.team;
 	await fx('battle');
-	const res = await battle({ gen: 9, doubles: rot.doubles, aiSkill: opp.skill, bg: bg as any, music: (opp.music || 'battle') as any, label, noRecord: true, ruleId: rot.rule,
+	const res = await battle({ gen: 9, doubles: rot.doubles, aiSkill: opp.skill, bg: bg as any, music: (opp.music || 'battle') as any, label, noRecord: true, ruleId: rot.rule, stake,
 		p1: { name: playerName(), team: entry.map(cloneSet), sprite: playerSprite() }, p2: { name: opp.name, title: opp.title || '', team: foe, preview: opp.team.length > foe.length ? opp.team : undefined, sprite: opp.sprite, line: opp.line } } as any);
 	// 배틀 화면이 닫히면서 음악을 멈추므로, 화면이 바뀐 뒤에 메인 음악을 다시 켬
 	await fx('fade');
@@ -229,7 +229,7 @@ async function towerBattle(S: CSave, doubles: boolean) {
 	// 타워 상대도 6마리: 정해진 엔트리 뒤에 등급에 맞는 포켓몬을 채움
 	const have = new Set(o.team.map(s => toID(s.species)));
 	const team = dedupeItems([...o.team, ...randomTeam({ gen: 9, size: 6, minBst: t.bst[0], maxBst: t.bst[1], allowSubLegend: false, doubles, quality: t.q, exclude: have, itemClause: true }).slice(0, Math.max(0, 6 - o.team.length))]);
-	const win = await fight(S, mine.map(m => m.set), { name: o.name, title: (o as any).title, sprite: (o as any).sprite, team, skill: o.skill, line: (o as any).line, music: (o as any).music || 'tower' }, rot, `챔피언스 타워 ${S.tower + 1}번째`, 'tower');
+	const win = await fight(S, mine.map(m => m.set), { name: o.name, title: (o as any).title, sprite: (o as any).sprite, team, skill: o.skill, line: (o as any).line, music: (o as any).music || 'tower' }, rot, `챔피언스 타워 ${S.tower + 1}번째`, 'tower', S.tower > 0 ? { name: '챔피언스 타워', champTower: true } : undefined);
 	if (win === null) return;
 	dayOf(S).modes.tower = 1;
 	const lines: string[] = [];

@@ -7,7 +7,7 @@ import { KoreanText, parseLine, effectInfo, type ParsedLine } from '../text';
 import { moveData, moveKo, speciesData, speciesKo, toID, abilityKo, itemKo, natureKo, STAT_SHORT, STAT_KO, typeKo, abilityDesc,
 	itemDesc, RAW, floats, type Gen } from '../data';
 import { toSimTeam, conceptBall, type PSet } from '../sets';
-import { loadSettings, updateRecords, saveReplay, newId } from '../store';
+import { loadSettings, updateRecords, saveReplay, newId, save as saveKey } from '../store';
 import { emitBattleEnd } from '../battle-hooks';
 import { loadWallet, itemById } from '../rewards';
 import { TeraFilters, Sprite, PokeIcon, preloadSprite, HPBar, StatusBadge, TypeBadge, TYPE_COLOR, Modal, toast, confirmBox, CatIcon, ItemIcon, canFullscreen, toggleFullscreen, useFullscreen } from './core';
@@ -22,6 +22,7 @@ import { SPRITE_URL, trainerImgError } from '../trainer-lines';
 import { preloadAnim, playAnim, animIdFor, cancelAnims } from '../anim-player';
 
 export interface BattleSetup {
+	/** 연승이 걸린 배틀 (modes.tsx 의 Stake): 도중에 앱을 닫으면 다음에 켤 때 패배로 처리 */ stake?: { name: string; drop?: string; rec?: string; champTower?: boolean };
 	gen: Gen;
 	doubles: boolean;
 	p1: { name: string; team: PSet[]; sprite?: string };
@@ -901,6 +902,8 @@ function typeTint(type: string) {
 	}
 	async function play(lines: string[]) {
 		setPhase('playing');
+		// 연승이 걸린 배틀에서 이긴 것이 정해짐: 이 뒤에 앱을 닫아도 패배로 처리하지 않음 (modes.tsx settleLive)
+		{ const s0: any = sessionRef.current, st: any = (setup as any).stake; if (st && s0?.ended && s0.winner === setup.p1.name) saveKey('live', { ...st, won: true }); }
 		// 메가진화: "키스톤이 반응했다" 메시지를 먼저 보여 주고, 그다음 빛기둥 → 모습 교체
 		lines = lines.slice();
 		for (let i = 0; i + 1 < lines.length; i++) {

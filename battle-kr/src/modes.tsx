@@ -92,6 +92,20 @@ export function BgmRow() {
 	</div>;
 }
 
+/** 연승이 걸린 배틀 표시: drop = 지울 도전 저장, rec = 0으로 돌릴 연승 기록, champTower = 챔피언스 타워 연승 */
+export interface Stake { name: string; drop?: string; rec?: string; champTower?: boolean; won?: boolean }
+export const LIVE_KEY = 'live';
+/** 앱을 켤 때: 끝내지 않고 닫은 연승 배틀이 있으면 패배로 처리하고 알릴 문구를 돌려줌 (이긴 뒤 닫았으면 그 승부를 다시 함) */
+export function settleLive(): string | null {
+	const s = load<Stake | null>(LIVE_KEY, null);
+	if (!s) return null;
+	remove(LIVE_KEY);
+	if (s.won) return null;
+	if (s.drop) remove(s.drop);
+	if (s.rec) updateRecords(r => { r.current[s.rec!] = 0; });
+	if (s.champTower) { const c = load<any>('champions', null); if (c) { c.tower = 0; save('champions', c); } }
+	return `${s.name}: 배틀 도중에 앱을 닫아 패배로 처리했습니다.`;
+}
 export function battle(setup: BattleSetup): Promise<BattleResult> {
 	// 이름 정리: 닉네임이 없으면 종 이름 (예전 저장의 '워시로토무' 같은 기본 이름도 '로토무'로)
 	for (const sd of [setup.p1, setup.p2, (setup as any).partner]) for (const st of (sd?.team || []) as PSet[]) st.name = shownName(st);
@@ -103,7 +117,15 @@ export function battle(setup: BattleSetup): Promise<BattleResult> {
 		if (p2.preview?.length) { const sw = capLegends(p2.preview, rule); for (const [a, b] of sw) { const k = p2.team.indexOf(a); if (k >= 0) p2.team[k] = b; } }
 		capLegends(p2.team, rule);
 	}
-	return ask<BattleResult>(resolve => <BattleView key={Math.random()} setup={setup} onEnd={r => { if (r.quit) abortMode(); resolve(r); }} />);
+	// 상대(AI) 팀은 같은 도구를 두 마리가 지니지 않음 (네임드·타워 세트 포함. 치트 허용·온라인·리플레이는 그대로)
+	if (!(setup as any).online && !(setup as any).replay && !(setup as any).cheat && setup.p2?.team) {
+		const p2: any = setup.p2, all: PSet[] = p2.preview?.length ? [...p2.team, ...p2.preview.filter((s: PSet) => !p2.team.includes(s))] : p2.team;
+		dedupeItems(all, (setup as any).ruleId);
+	}
+	// 연승이 걸린 배틀: 하는 중이라고 적어 둠 — 도중에 새로고침·종료하면 다음에 켤 때 패배로 처리 (settleLive)
+	const stake: Stake | undefined = (setup as any).stake;
+	if (stake) save(LIVE_KEY, stake);
+	return ask<BattleResult>(resolve => <BattleView key={Math.random()} setup={setup} onEnd={r => { if (stake) remove(LIVE_KEY); if (r.quit) abortMode(); resolve(r); }} />);
 }
 /** 프런티어 심볼 획득 화면 */
 export function symbolScreen(kind: SymbolKind, gold: boolean, diff: string = 'normal', doubles?: boolean) {
@@ -320,6 +342,15 @@ export async function runTower() {
 		save(TOWER_KEY(fmt, opts), state);
 	}
 	const key = `tower-${fmt}${diffTag(opts)}${rt()}`;
+	/** 세트 사이(7연승마다)에 팀 바꾸기 — 연승은 그대로 */
+	const changeTeam = async () => {
+		const n = teamSize(fmt);
+		const team = await chooseTeam(9, '배틀타워 · 다음 세트 팀', true, opts.cheat, lvl(opts));
+		if (team === BACK) return;
+		const picked = team.length > n || n === 6 ? await ask<PSet[] | typeof BACK>(r => <PickScreen title="참가 포켓몬" team={team} gen={9} count={Math.min(n, team.length)}
+			onBack={() => r(BACK)} onDone={r} />) : team;
+		if (picked !== BACK) { state!.team = dedupeItems(picked.map(cloneSet)); save(TOWER_KEY(fmt, opts), state); }
+	};
 	while (true) {
 		// 같은 승부의 상대는 저장해 둠: 쉬었다 와도(앱을 껐다 켜도) 같은 트레이너·팀
 		// (저장할 때와 배틀 규칙이 달라졌으면 새 규칙으로 다시 뽑음)
@@ -330,21 +361,23 @@ export async function runTower() {
 		if (!keep) { state.next = { streak: state.streak, opp, rule }; save(TOWER_KEY(fmt, opts), state); }
 		const partnerT = state.partner ? namedById(state.partner.id) : null;
 		opp.team = withLevel(opp.team, lvl(opts));
-		const go = await confirmQuit(() => ask<'go' | 'rest' | 'quit'>(r => <InfoScreen title={`배틀타워 · ${fmtLabel(fmt)}`}
+		const go = await confirmQuit(() => ask<'go' | 'rest' | 'quit' | 'change'>(r => <InfoScreen title={`배틀타워 · ${fmtLabel(fmt)}`}
 			banner={`${state!.streak + 1}번째 승부`} prep={<BgmRow />}
 			heading={opp.boss ? `⚠ 타워 타이쿤 등장! (${opp.boss}의 심볼)` : (opp as any).special ? `★ 특별 트레이너! ${whoOf(opp)}${josa(opp.name)} 나타났다!` : `${whoOf(opp)}${josa(opp.name)} 승부를 걸어왔다!${opp.monoLabel ?? monoTag(opp.mono)}`} trainer={opp.sprite}
 			lines={[`현재 ${state!.streak}연승 · 세트 ${Math.floor(state!.streak / 7) + 1} - ${state!.streak % 7 + 1}번째`, ...(partnerT ? [`파트너: ${partnerT.title} ${partnerT.name}`] : []), ...(opp.ranker ? ['★ 상위 랭커'] : []), ...optsLines(opts)]}
 			sprites={state!.team.map(s => s.species)} sets={state!.team} gen={9}
-			actions={[{ label: '승부한다', onClick: () => r('go') }, { label: '쉬기 (저장 후 나가기)', kind: 'ghost', onClick: () => r('rest') },
+			actions={[{ label: '승부한다', onClick: () => r('go') }, ...(state!.streak > 0 && state!.streak % 7 === 0 ? [{ label: '팀 바꾸기', kind: 'yellow' as const, onClick: () => r('change') }] : []), { label: '쉬기 (저장 후 나가기)', kind: 'ghost', onClick: () => r('rest') },
 				{ label: '도전 그만두기', kind: 'danger', onClick: () => r('quit') }]} />), 'quit', `지금까지의 ${state!.streak}연승 도전이 끝나고 처음부터 다시 시작해야 합니다.\n정말 그만둘까요? (‘쉬기’를 고르면 저장하고 나중에 이어서 할 수 있어요)`);
 		if (go === 'rest') { save(TOWER_KEY(fmt, opts), state); return; }
 		if (go === 'quit') { remove(TOWER_KEY(fmt, opts)); return; }
+		if (go === 'change') { await changeTeam(); continue; }   // 세트의 첫 승부(8·15번째 …): 팀을 바꾸고 같은 상대의 준비 화면으로
 		// 배틀타워 규칙(Pt/HGSS): 도전 시작 때 고른 포켓몬·순서로 7연전, 상대 엔트리는 볼 수 없음. 더블 6→4 는 배틀마다 4마리를 고름
 		const myEntry = fmt === 'doubles64' ? await ask<PSet[]>(r => <PickScreen title="참가 포켓몬 4마리" team={state!.team} gen={9} count={4}
 			hint="6마리 중 이번 배틀에 낼 4마리를 순서대로 고르세요. (상대 엔트리는 볼 수 없습니다)" onDone={r} />) : state.team;
 		const oppEntry = fmt === 'doubles64' ? aiPickEntry(opp.team, state.team, 4, true, opp.skill, true) : opp.team;
 		const res = await battle({
 			gen: 9, doubles: isDoubles(fmt), aiSkill: opp.skill, bg: opp.boss || (opp as any).special ? 'champion' : 'tower',
+			stake: { name: '배틀타워', drop: TOWER_KEY(fmt, opts), rec: noRec(opts) ? undefined : key },
 			label: `배틀타워 ${state.streak + 1}번째`, diff: opts.diff, noRecord: noRec(opts), cheat: opts.cheat, inverse: opts.inverse, music: opp.boss ? 'boss' : (opp as any).music,
 			p1: { name: playerName(), team: state.partner ? multiTeam(myEntry, state.partner.team).team : myEntry, sprite: playerSprite() }, p2: { name: opp.name, title: opp.title, team: oppEntry, line: opp.line, sprite: opp.sprite, sprite2: opp.sprite2, lines: { intro: opp.line, ...opp.lines } },
 			partner: partnerT && state.partner ? { name: partnerT.name, theirs: multiTeam(myEntry, state.partner.team).flags, skill: 0.9, sprite: namedSprite(partnerT) } : undefined,
@@ -367,15 +400,7 @@ export async function runTower() {
 						{ label: '여기서 쉬기 (저장 후 나가기)', kind: 'ghost', onClick: () => r('rest') }]} />);
 				// 쉬기: 연승·팀은 이미 저장됨 → 메뉴로 (도전 포기 아님, 다음에 이어서)
 				if (next === 'rest') return;
-				if (next === 'change') {
-					const n = teamSize(fmt);
-					const team = await chooseTeam(9, '배틀타워 · 다음 세트 팀', true, opts.cheat, lvl(opts));
-					if (team !== BACK) {
-						const picked = team.length > n || n === 6 ? await ask<PSet[] | typeof BACK>(r => <PickScreen title="참가 포켓몬" team={team} gen={9} count={Math.min(n, team.length)}
-							onBack={() => r(BACK)} onDone={r} />) : team;
-						if (picked !== BACK) { state.team = dedupeItems(picked.map(cloneSet)); save(TOWER_KEY(fmt, opts), state); }
-					}
-				}
+				if (next === 'change') await changeTeam();
 			}
 		} else {
 			const s = state.streak;
@@ -410,7 +435,11 @@ const GRADE_LABEL: { [k in FGrade]: string } = { '미진화': '미진화', '미�
 /** 등급 위치 (AI 실력·팩토리 헤드 등급 계산용) */
 const gradeIdx = (g: FGrade) => FACTORY_GRADES.indexOf(g);
 const NFE_BST: { [g: string]: [number, number] } = { '미진화': [200, 400], '미진화·중간 진화': [200, 470], '중간 진화': [330, 480] };
-export function factoryPool(grade: FGrade, level: number, size: number, exclude?: Set<string>, type?: string, diff: Diff = 'normal') {
+/** 렌탈·상대 팀 (같은 도구를 두 마리가 지니지 않음) */
+export function factoryPool(grade: FGrade, level: number, size: number, exclude?: Set<string>, type?: string, diff: Diff = 'normal'): PSet[] {
+	return dedupeItems(factoryPool0(grade, level, size, exclude, type, diff));
+}
+function factoryPool0(grade: FGrade, level: number, size: number, exclude?: Set<string>, type?: string, diff: Diff = 'normal'): PSet[] {
 	// 미진화·중간 진화: 진화 전 포켓몬만, 준전설 없음
 	if (NFE_BST[grade]) {
 		const [minBst, maxBst] = NFE_BST[grade];
@@ -518,7 +547,7 @@ export async function runFactory() {
 			hint={`${hint} 6마리 중 이번 배틀에 낼 4마리를 순서대로 고르세요.`} onDone={r} />) : state.team;
 		const oppEntry = fmt === 'doubles64' ? aiPickEntry(oppTeam, state.team, 4, true, opp.skill) : oppTeam;
 		const res = await battle({
-			gen: 9, doubles: isDoubles(fmt), aiSkill: opp.skill, bg: isHead ? 'champion' : 'factory', music: isHead ? 'boss' : 'factory' as any, label: `배틀팩토리 ${no}번째`, diff: opts.diff, noRecord: noRec(opts), inverse: opts.inverse,
+			gen: 9, doubles: isDoubles(fmt), aiSkill: opp.skill, bg: isHead ? 'champion' : 'factory', music: isHead ? 'boss' : 'factory' as any, label: `배틀팩토리 ${no}번째`, stake: { name: '배틀팩토리', drop: FACTORY_KEY(fmt, level, opts), rec: noRec(opts) ? undefined : key }, diff: opts.diff, noRecord: noRec(opts), inverse: opts.inverse,
 			p1: { name: playerName(), team: myEntry, sprite: playerSprite() }, p2: { name: opp.name, title: opp.title, team: oppEntry, line: opp.line, sprite: opp.sprite, sprite2: opp.sprite2, lines: { intro: opp.line, ...opp.lines } },
 		});
 		state.next = undefined;

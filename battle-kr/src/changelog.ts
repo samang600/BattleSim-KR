@@ -6,6 +6,10 @@ declare const __APP_VERSION__: string;
 export const APP_VERSION: string = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0';
 
 export const CHANGELOG: Change[] = [
+	{ ver: '2.87.4', date: '2026-11-29', title: '연승 도전 다듬기', items: [
+		['fix', '연승 도전 배틀 도중이나 진 직후에 앱을 닫으면 패배로 처리됩니다. (쉬려면 승부 전 화면의 「쉬기」를 써 주세요)'],
+		['new', '배틀타워 8·15번째처럼 세트의 첫 승부에서도 팀을 바꿀 수 있어요. 상대가 같은 도구를 두 번 들고 나오던 문제도 고쳤습니다.'],
+	] },
 	{ ver: '2.87.2', date: '2026-11-27', title: '온라인 2vs2 멀티배틀', items: [
 		['new', '온라인 「2vs2 멀티」: 방을 만들 때 모드에서 고르면 네 명이 두 편으로 나뉘어 멀티배틀을 해요. 각자 3마리, 한 번 고르는 데 60초.'],
 	] },

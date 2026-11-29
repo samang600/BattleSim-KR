@@ -363,16 +363,16 @@ const ITEM_ALTS = ['leftovers', 'sitrusberry', 'lumberry', 'lifeorb', 'expertbel
 	'choicespecs', 'shellbell', 'quickclaw', 'brightpowder', 'scopelens', 'whiteherb', 'chestoberry', 'salacberry', 'liechiberry',
 	'petayaberry', 'kingsrock', 'widelens', 'muscleband', 'wiseglasses', 'blacksludge', 'lightclay', 'mentalherb'];
 /** 도구 중복 금지(배틀타워 규칙) */
-export function dedupeItems(team: PSet[]) {
+export function dedupeItems(team: PSet[], ruleId?: string) {
 	const used = new Set<string>();
 	for (const set of team) {
-		if (used.has(set.item)) {
-			const rule = dataRuleOr(loadSettings().battleRule);
+		if (used.has(toID(set.item))) {
+			const rule = dataRuleOr(ruleId || loadSettings().battleRule);
 			// 변화기가 있는 세트에는 구애 도구를 대신 주지 않음
 			const alt = ITEM_ALTS.find(i => !used.has(i) && RAW.items[i] && itemAllowed(rule, i) && !(isLockItem(i) && choiceBadMoves({ ...set, item: i }, 9).length > 0));
 			set.item = alt || '';
 		}
-		if (set.item) used.add(set.item);
+		if (set.item) used.add(toID(set.item));
 	}
 	return team;
 }
