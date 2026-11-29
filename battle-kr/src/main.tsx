@@ -10,6 +10,8 @@ import { runOnline } from './online-ui';
 import { runScenario } from './scenario';
 import { loadTeams as loadTeamsHome, updateRecords } from './store';
 import { runChampions } from './champions';
+import { syncFakemon } from './fakemon';
+import { runCustomTrainers } from './custom-trainers';
 import { replaySession } from './online';
 import { cloudInfo, cloudUpload, cloudFetch, cloudApply, fmtCode, cleanCode, DEVICE_ONLY, cloudAutoInit, cloudAutoSave, setCloudAuto } from './cloud';
 import { onBattleEnd } from './battle-hooks';
@@ -41,6 +43,7 @@ const MODES = [
 	{ id: 'boss', name: '보스 러시', sub: '지방 클리어 · 악의 조직 · 챔피언', run: runBossRush, color: '#6a30b8', mon: 'mewtwo' },
 	{ id: 'named', name: '네임드', sub: '관장 · 챔피언 · 애니메이션', run: runNamed, color: '#14968c', mon: 'dragonite' },
 	{ id: 'free', name: '프리 배틀', sub: '싱글 · 더블 바로 대전', run: () => runFree(), color: '#56708e', mon: 'lucario' },
+	{ id: 'ctrainer', name: '커스텀 트레이너', sub: '', run: runCustomTrainers, color: '#7a5ab8', mon: 'smeargle' },
 	{ id: 'daily', name: '오늘의 도전', sub: '', run: runDaily, color: '#d8a018', mon: 'pikachu' },
 	{ id: 'online', name: '온라인 대전', sub: '로비 · 친구 · 랜덤', run: runOnline, color: '#2a8fb0', mon: 'rotom' },
 ];
@@ -49,7 +52,7 @@ declare const __DEV_BUILD__: boolean;
 const SCENARIO_ON = true;
 const NEW_UI = true;
 const FEATURED = ['tower', 'factory', 'rank'];
-const MORE = ['palace', 'ippitsu', 'pwt', 'boss', 'named', 'free', 'daily', 'online'];
+const MORE = ['palace', 'ippitsu', 'pwt', 'boss', 'named', 'free', 'ctrainer', 'daily', 'online'];
 /** 타이틀에서 고르는 큰 모드. 아케이드 = 팀을 자유롭게 짜는 시설들 · 챔피언스 = 저장이 따로인 독립 모드 · 시나리오는 개발자 빌드에서만 */
 const ALL_BIG_MODES: { id: string; name: string; sub: string; mon: string; cls: string; tag?: string; run?: () => Promise<void> }[] = [
 	{ id: 'sim', name: '아케이드 모드', sub: '팀을 자유롭게 짜서 타워·팩토리·팰리스·보스 러시·온라인 대전', mon: 'metagross', cls: 'sim' },
@@ -142,9 +145,9 @@ function Home({ go }: { go: (v: string) => void }) {
 			<div class="h2-body">
 				<section><h3>배틀 시설</h3>{['tower', 'factory', 'palace'].map(id => row(id, true))}</section>
 				<section><h3>특별 모드</h3><div class="h2-grid">{['ippitsu', 'boss', 'named', 'daily'].map(id => row(id))}</div></section>
-				<section><h3>대전</h3><div class="h2-grid">{['free', 'online'].map(id => row(id))}</div>
+				<section><h3>대전</h3><div class="h2-grid">{['free', 'online', 'ctrainer'].map(id => row(id))}
 					<button class="h2-row shop" onClick={() => go('shop')}><span class="h2-ico"><Sprite species="gimmighoul" gen={9} size={48} anim={false} /></span>
-						<span class="h2-text"><b>BP 교환소</b><small>칭호 · 카드 · 배경 · 음악</small></span><em>{wallet.bp} BP</em></button></section>
+						<span class="h2-text"><b>BP 교환소</b></span><em>{wallet.bp} BP</em></button></div></section>
 			</div>
 			<div class="h2-nav">
 				<button onClick={() => go('book')}>수첩{pendingAchTotal() > 0 && <i class="claim-dot" aria-label="받을 업적 보상" />}</button>
@@ -780,6 +783,7 @@ cloudAutoInit({ ask: (t, m, ok, cancel) => confirmBox(t, m, ok, cancel), toast, 
 onBattleEnd(() => { setTimeout(() => void cloudAutoSave(), 4000); });
 // 연승이 걸린 배틀을 끝내지 않고 닫았으면 패배로 처리하고 알림
 const liveNote = settleLive();
+syncFakemon();   // 커스텀 포켓몬을 앱 데이터·엔진 도감에
 render(<App />, document.getElementById('app')!);
 if (liveNote) setTimeout(() => toast(liveNote), 1500);
 

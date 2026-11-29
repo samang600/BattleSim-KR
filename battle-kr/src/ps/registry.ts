@@ -149,6 +149,7 @@ function eraAbilities(era: '8' | '7' | '6' | 'max') {
 function eraMod(era: '8' | '7' | '6' | 'max') {
 	const Pokedex: { [id: string]: any } = {}, Moves: { [id: string]: any } = {};
 	for (const [id, sp] of Object.entries(RAW.species)) {
+		if ((sp as any).fk) continue;
 		const e = era === 'max' ? (sp.e ? maxSpecies(sp, sp.g[9]) : undefined) : sp.e?.[era];
 		if (!e || !(base_pokedex as any).Pokedex[id]) continue;
 		const patch: any = { inherit: true };
@@ -175,6 +176,15 @@ function eraMod(era: '8' | '7' | '6' | 'max') {
 	return { scripts: { Scripts: { inherit: 'gen9', gen: 9 } }, pokedex: { Pokedex }, moves: { Moves }, abilities: { Abilities }, ...extra };
 }
 const ERA_MODS = { kr8: eraMod('8'), kr7: eraMod('7'), kr6: eraMod('6'), krmax: eraMod('max') };
+/** 커스텀 포켓몬(fakemon.ts)을 엔진 도감에: 기본 도감 표에 넣어 두고(아직 읽지 않은 모드가 물려받음), 이미 읽은 도감은 engine.ts 가 배틀 직전에 맞춤 */
+export const FAKEMON_DEX: { [id: string]: any } = {};
+export function registerFakemon(list: { id: string; name: string; types: string[]; bs: number[]; ability: string; look: string }[]) {
+	const P: any = (base_pokedex as any).Pokedex;
+	for (const id of Object.keys(FAKEMON_DEX)) { delete FAKEMON_DEX[id]; delete P[id]; }
+	list.forEach((f, i) => { const L: any = P[f.look.toLowerCase().replace(/[^a-z0-9]/g, '')] || P.ditto;
+		FAKEMON_DEX[f.id] = P[f.id] = { num: 20001 + i, name: f.name, types: f.types, baseStats: { hp: f.bs[0], atk: f.bs[1], def: f.bs[2], spa: f.bs[3], spd: f.bs[4], spe: f.bs[5] },
+			abilities: { 0: (base_abilities as any).Abilities[f.ability]?.name || 'Pressure' }, heightm: L.heightm, weightkg: L.weightkg, color: L.color, eggGroups: ['Undiscovered'], gen: 9 }; });
+}
 export const MODS: string[] = ['krchamp', 'krchampc', ...Object.keys(ERA_MODS)];
 const MOD_FILES: { [path: string]: any } = {
 	'/ps/data/mods/krchamp/scripts': { Scripts: { inherit: 'gen9', gen: 9 } },

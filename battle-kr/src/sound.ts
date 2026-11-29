@@ -68,6 +68,8 @@ const LOCAL_CRIES = new Set((typeof __LOCAL_CRIES__ === 'string' ? __LOCAL_CRIES
 const CRY_URL = (id: string) => (partBase('cries') && LOCAL_CRIES.has(id)) ? `${partBase('cries')}${id}.mp3` : `https://play.pokemonshowdown.com/audio/cries/${id}.mp3`;
 function cryIds(speciesId: string) {
 	const id = speciesId.toLowerCase().replace(/[^a-z0-9]/g, '');
+	const fk: any = RAW.species[id];
+	if (fk?.fk) return cryIds(fk.look);   // 커스텀 포켓몬: 기준 포켓몬의 울음소리
 	const out = [id];
 	const base = RAW.species[id]?.base;
 	if (base) out.push(base);

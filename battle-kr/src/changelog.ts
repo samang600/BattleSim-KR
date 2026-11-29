@@ -6,6 +6,10 @@ declare const __APP_VERSION__: string;
 export const APP_VERSION: string = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0';
 
 export const CHANGELOG: Change[] = [
+	{ ver: '2.88.0', date: '2026-11-29', title: '커스텀 트레이너 · 커스텀 포켓몬', items: [
+		['new', '「커스텀 트레이너」: 모습·이름·대사를 정하고 내 팀을 맡긴 나만의 상대를 만들어 프리 배틀에서 싸울 수 있어요.'],
+		['new', '치트 팀에서 「커스텀 포켓몬」을 만들 수 있습니다 — 이름·타입·종족값·특성을 정하고 그림도 넣을 수 있어요.'],
+	] },
 	{ ver: '2.87.4', date: '2026-11-29', title: '연승 도전 다듬기', items: [
 		['fix', '연승 도전 배틀 도중이나 진 직후에 앱을 닫으면 패배로 처리됩니다. (쉬려면 승부 전 화면의 「쉬기」를 써 주세요)'],
 		['new', '배틀타워 8·15번째처럼 세트의 첫 승부에서도 팀을 바꿀 수 있어요. 상대가 같은 도구를 두 번 들고 나오던 문제도 고쳤습니다.'],

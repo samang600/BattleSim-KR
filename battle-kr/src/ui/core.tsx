@@ -205,7 +205,9 @@ const CUSTOM_ANIM: Record<string, string> = typeof __CUSTOM_ANIM__ === 'object' 
 function spriteCandidates(species: string, id: string, back: boolean, shiny: boolean, useAnim: boolean, gen: Gen): string[] {
 	const b = back ? '-back' : '', sh = shiny ? '-shiny' : '';
 	// 사용자가 넣은 그림: 정지 도트 그림이면 가장 먼저, 3D 그림 설정이면 다른 그림을 못 받을 때(이름 카드 대신)
-	const user = getUserSprite(userSpriteKey(id, back, shiny))?.src;
+	const fk = /^fakemon\d+$/.test(id);   // 커스텀 포켓몬에 넣은 그림: 뒷모습·색이 다른 모습이 없으면 앞모습, 그림 설정과 관계없이 그 그림
+	const user = (getUserSprite(userSpriteKey(id, back, shiny)) || (fk ? getUserSprite(id) : null))?.src;
+	if (fk && user) return [user];
 	const custom = CUSTOM_SPRITES[`${id}${b}${sh}`];
 	if (user && !useAnim) return [user];
 	// 앱에 넣은 도트 그림(9세대 진짜 뒷모습 등): 정지 그림 설정이면 그것, 3D 그림 설정이면 3D 그림이 먼저(못 받으면 도트)
@@ -273,6 +275,7 @@ export function pokeIconNum(species: string): number {
 	const id = toID(shownSpecies(species)), idx = (ICON_INDEX as any).idx as { [k: string]: number };
 	if (idx[id]) return idx[id];
 	const sp = RAW.species[id];
+	if ((sp as any)?.fk) return pokeIconNum((sp as any).look);   // 커스텀 포켓몬: 기준 포켓몬의 아이콘
 	const base = sp?.base ? toID(sp.base) : '';
 	if (base && idx[base]) return idx[base];
 	const num = sp?.num || 0;

@@ -339,7 +339,7 @@ export function speciesPool(o: PoolOptions): string[] {
 	const rule = dataRuleOr(loadSettings().battleRule);
 	for (const id in RAW.species) {
 		const s = speciesData(id, o.gen);
-		if (!s || !RAW.species[id].g[o.gen]) continue;
+		if (!s || !RAW.species[id].g[o.gen] || (RAW.species[id] as any).fk) continue;
 		// stage 'nfe': 진화 전·중간 진화만 (쉬움 난이도 초반), 아니면 최종 진화만
 		// 성능이 좋은 미진화체(종족값 450 이상, 진화의휘석으로 자주 쓰이는 것)는 최종 진화와 함께 나옴
 		if ((o.stage === 'nfe' ? s.fe : !s.fe && (o.noStrongNfe || !strongNfe(id, o.gen))) || s.bo || (o.noBan ? id === 'eternatuseternamax' : BANNED_POOL.has(id)) || o.exclude?.has(id)) continue;

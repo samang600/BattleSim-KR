@@ -1,5 +1,7 @@
 /** 시뮬레이터(Battle) 를 감싸 플레이어(p1) ↔ AI(p2) 대전을 진행 */
 import { Battle } from '../../sim/battle';
+import { Dex } from '../../sim/dex';
+import { FAKEMON_DEX } from './ps/registry';
 import type { PokemonSet } from '../../sim/teams';
 import { chooseAI } from './ai';
 import { loadSettings } from './store';
@@ -80,6 +82,12 @@ export class Session {
 		// 포켓몬 풀에 맞는 데이터 모드 (종족값·특성·기술 수치·챔피언스 사양)
 		const formatid = `gen${cfg.gen}kr${cfg.doubles ? 'doubles' : 'singles'}${cfg.inverse ? 'inverse' : ''}${this.rule.mod === 'gen9' ? '' : this.rule.mod}`;
 		this.seed = cfg.seed || [0, 0, 0, 0].map(() => Math.floor(Math.random() * 0x10000)) as [number, number, number, number];
+		// 커스텀 포켓몬: 이미 읽어 둔 도감(모드마다)에도 지금 내용으로 넣고, 예전 내용이 남은 캐시는 지움
+		for (const d of Object.values((Dex as any).dexes) as any[]) {
+			const P = d.dataCache?.Pokedex; if (!P) continue;
+			for (const id of Object.keys(P)) if (/^fakemon\d+$/.test(id) && !FAKEMON_DEX[id]) { delete P[id]; d.species.speciesCache.delete(id); }
+			for (const id in FAKEMON_DEX) { P[id] = FAKEMON_DEX[id]; d.species.speciesCache.delete(id); }
+		}
 		this.battle = new Battle({
 			formatid: formatid as any,
 			seed: 'gen5,' + this.seed.map(n => n.toString(16).padStart(4, '0')).join(''),

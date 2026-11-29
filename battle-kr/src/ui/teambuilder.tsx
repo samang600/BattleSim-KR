@@ -10,6 +10,8 @@ import { loadSettings } from '../store';
 import { loadTeams, saveTeams, upsertTeam, deleteTeam, newId, load, save, type SavedTeam } from '../store';
 import { Screen, Sprite, MiniSprite, TypeBadge, Modal, toast, confirmBox, ItemIcon, CatIcon, dragSort, moved } from './core';
 import { SetCard } from './screens';
+import { loadFakemon, saveFakemon, newFakemon, deleteFakemon, fakemonUses, isFakemon, FAKEMON_MAX, type Fakemon } from '../fakemon';
+import { makeUserSprite, putUserSprites, removeUserSprite, getUserSprite } from '../user-sprites';
 
 // 초성 검색
 const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
@@ -36,6 +38,9 @@ export function matches(query: string, ...names: string[]) {
 }
 
 export function newSet(species: string, gen: Gen): PSet {
+	// 커스텀 포켓몬: 배우는 기술표가 없으니 빈 세트로 시작 (치트 팀에서 기술을 직접 고름)
+	if (isFakemon(species)) { const f: any = speciesData(species, gen); const flat = (v: number) => Object.fromEntries(STATS.map(k => [k, v])) as any;
+		return { name: '', species: f.en, item: '', ability: f.ab[0], moves: ['tackle'], nature: 'hardy', evs: flat(0), ivs: flat(31), level: 50, teraType: f.t[0] }; }
 	return randomSetFor(species, gen, 50);
 }
 
@@ -54,9 +59,9 @@ export function TeamList({ onBack, onEdit }: { onBack: () => void; onEdit: (t: S
 	/** 팀 순서: 저장된 순서를 바꿈 (위로·아래로, 이름순·최근 고친 순) */
 	const reorder = (list: SavedTeam[]) => { saveTeams(list); setTeams(loadTeams()); };
 	return <Screen title="팀 편집" onBack={onBack}>
-		<div class="row wrap">
+		<div class="team-new">
 			<button class="btn primary" onClick={() => create(9, false)}>+ 새 팀</button>
-			<button class="btn ghost" onClick={() => create(9, true)}>🎲 추천 팀 받기</button>
+			<button class="btn ghost" onClick={() => create(9, true)}>🎲 추천 팀</button>
 			<button class="btn ghost" onClick={() => create(9, false, true)}>🃏 치트 팀</button>
 		</div>
 		<p class="muted small">치트 팀: 아무 기술·특성이나 넣고 능력 포인트 제한(합계 66) 없이 만들 수 있어요. 각 배틀 모드의 형식 선택 화면에서 ‘치트 팀 허용’을 켜면 쓸 수 있고, 전적에 남지 않습니다.</p>
@@ -191,7 +196,7 @@ export function TeamEditor({ team: initial, onBack }: { team: SavedTeam; onBack:
 
 	if (adding) {
 		// 치트 팀은 같은 포켓몬을 여러 마리 넣을 수 있음 (배틀 때 이름에 번호가 붙음)
-		return <SpeciesPicker gen={g} exclude={team.cheat ? [] : team.sets.map(s => toID(s.species))} onBack={() => setAdding(false)}
+		return <SpeciesPicker gen={g} cheat={!!team.cheat} exclude={team.cheat ? [] : team.sets.map(s => toID(s.species))} onBack={() => setAdding(false)}
 			onPick={sid => { const t = { ...team, sets: [...team.sets, newSet(sid, g)] }; commit(t); setAdding(false); setEditing(t.sets.length - 1); }} />;
 	}
 	if (editing !== null && team.sets[editing]) {
@@ -237,8 +242,11 @@ export function TeamEditor({ team: initial, onBack }: { team: SavedTeam; onBack:
 	</Screen>;
 }
 
-function SpeciesPicker({ gen, exclude, onPick, onBack }: { gen: Gen; exclude: string[]; onPick: (id: string) => void; onBack: () => void }) {
+function SpeciesPicker({ gen, exclude, onPick, onBack, cheat, title }: { gen: Gen; exclude: string[]; onPick: (id: string) => void; onBack: () => void; /** 치트 팀: 커스텀 포켓몬을 만들고 고를 수 있음 */ cheat?: boolean; title?: string }) {
 	const [q, setQ] = useState('');
+	const [fk, setFk] = useState<Fakemon | null>(null), [, bump] = useState(0);
+	if (fk) return <FakemonEditor f={fk} onBack={() => { setFk(null); bump(x => x + 1); }} />;
+	const fks = cheat ? loadFakemon() : [];
 	// 메가진화·원시회귀 같은 배틀 전용 모습(bo)도 목록에 보이지만 고를 수는 없고, 누르면 능력치 창이 열림
 	const list = useMemo(() => allSpecies(gen).filter(s => s && (s.ls !== undefined || s.base)), [gen]);
 	const [view, setView] = useState<string | null>(null);
@@ -249,8 +257,18 @@ function SpeciesPicker({ gen, exclude, onPick, onBack }: { gen: Gen; exclude: st
 	if (sort !== 'num') shown = shown.slice().sort((a, b) => sort === 'bst' ? tot(b) - tot(a) : sort === 'spe' ? b!.bs[5] - a!.bs[5] :
 		sort === 'atk' ? Math.max(b!.bs[1], b!.bs[3]) - Math.max(a!.bs[1], a!.bs[3]) : a!.n.localeCompare(b!.n, 'ko'));
 	shown = shown.slice(0, 150);
-	return <Screen top title="포켓몬 고르기" onBack={onBack}>
-		<input class="search" placeholder="이름·도감 번호 검색 (초성 가능: ㅎㅋㄹ)" value={q} onInput={e => setQ((e.target as HTMLInputElement).value)} autoFocus />
+	return <Screen top title={title || '포켓몬 고르기'} onBack={onBack}>
+		{cheat && <div class="fk-box">
+			<h3 class="sec">🃏 커스텀 포켓몬 <small class="muted">{fks.length}/{FAKEMON_MAX}</small></h3>
+			{fks.map(f => <div class="fk-row"><button class="pick-row" onClick={() => onPick(f.id)}>
+				<MiniSprite species={f.id} gen={gen} size={40} />
+				<span class="pick-name">{f.n}</span>
+				<span class="pick-types">{f.t.map(x => <TypeBadge type={x} small />)}</span>
+				<small class="muted bst">합계 {f.bs.reduce((a, b) => a + b, 0)}</small></button>
+				<button class="btn small" onClick={() => setFk(f)}>편집</button></div>)}
+			<button class="btn fk-add" disabled={fks.length >= FAKEMON_MAX} onClick={() => setFk(newFakemon())}>＋ 커스텀 포켓몬 만들기</button>
+		</div>}
+		<input class="search" placeholder="이름·도감 번호 검색 (초성 가능: ㅎㅋㄹ)" value={q} onInput={e => setQ((e.target as HTMLInputElement).value)} autoFocus={!cheat} />
 		<div class="sort-bar"><span>정렬</span>{([['num', '도감'], ['name', '가나다'], ['bst', '종족값'], ['atk', '공격력'], ['spe', '스피드']] as const).map(([k, l]) =>
 			<button class={sort === k ? 'on' : ''} onClick={() => setSort(k)}>{l}</button>)}</div>
 		<div class="type-filter"><button class={!type ? 'on' : ''} onClick={() => setType('')}>전체</button>
@@ -264,6 +282,56 @@ function SpeciesPicker({ gen, exclude, onPick, onBack }: { gen: Gen; exclude: st
 			</button>)}
 		</div>
 		{view && <Modal title={speciesData(view, gen)?.n || ''} onClose={() => setView(null)}><FormView id={view} gen={gen} /></Modal>}
+	</Screen>;
+}
+/** 커스텀 포켓몬(페이크몬) 만들기·고치기 — 치트 팀 전용 (fakemon.ts) */
+function FakemonEditor({ f: f0, onBack }: { f: Fakemon; onBack: () => void }) {
+	const isNew = !loadFakemon().some(x => x.id === f0.id);
+	const [f, setF] = useState<Fakemon>(() => JSON.parse(JSON.stringify(f0)));
+	const [pick, setPick] = useState<'look' | 'ab' | null>(null), [, bump] = useState(0);
+	const up = (p: Partial<Fakemon>) => setF({ ...f, ...p });
+	const mine = getUserSprite(f.id);
+	const total = f.bs.reduce((a, b) => a + b, 0);
+	const look: any = RAW.species[f.look];
+	const cancel = async () => { if (isNew && mine) await removeUserSprite(f.id); onBack(); };
+	const done = () => {
+		const n = f.n.trim().slice(0, 12);
+		if (!n) { toast('이름을 넣어 주세요'); return; }
+		const list = loadFakemon(), i = list.findIndex(x => x.id === f.id), g = { ...f, n, bs: f.bs.map(v => Math.max(1, Math.min(255, Math.round(v) || 1))) };
+		if (i >= 0) list[i] = g; else list.push(g);
+		saveFakemon(list); toast(`${n}${isNew ? ' 만들었습니다' : ' 저장했습니다'}`); onBack();
+	};
+	const del = async () => {
+		const u = fakemonUses(f.id);
+		if (!(await confirmBox('커스텀 포켓몬 지우기', `${f.n}${u ? ` — 이 포켓몬을 쓰는 팀 ${u}개에서도 빠집니다.` : ''}\n정말 지울까요?`, '지운다', '그만두기'))) return;
+		await removeUserSprite(f.id); deleteFakemon(f.id); onBack();
+	};
+	const addImg = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.style.cssText = 'position:fixed;left:-9999px;opacity:0'; document.body.appendChild(inp);
+		inp.onchange = async () => { const file = inp.files?.[0]; inp.remove(); if (!file) return; try { await putUserSprites({ [f.id]: await makeUserSprite(file) }); bump(x => x + 1); } catch (e: any) { toast(e?.message || '그림을 읽지 못했습니다'); } };
+		inp.click(); };
+	const tog = (t: string) => { const has = f.t.includes(t); up({ t: has ? (f.t.length > 1 ? f.t.filter(x => x !== t) : f.t) : f.t.length < 2 ? [...f.t, t] : [f.t[0], t] }); };
+	if (pick === 'look') return <SpeciesPicker gen={9} exclude={[]} title="모습을 빌릴 포켓몬" onBack={() => setPick(null)} onPick={id => { up({ look: id }); setPick(null); }} />;
+	return <Screen top title={isNew ? '커스텀 포켓몬 만들기' : '커스텀 포켓몬'} onBack={cancel} right={!isNew ? <button class="btn small danger" onClick={del}>삭제</button> : undefined}>
+		<div class="fk-head">
+			<div class="fk-look"><div class="fk-pic">{mine ? <img src={mine.src} alt="" /> : <Sprite species={f.look} gen={9} size={96} anim={false} />}</div>
+				<small class="muted">{mine ? '넣은 그림' : `${look?.n || ''}의 모습`}</small></div>
+			<div class="fk-id">
+				<label class="field-label">이름<input value={f.n} maxLength={12} onInput={e => up({ n: (e.target as HTMLInputElement).value })} /></label>
+				<div class="fk-btns"><button class="btn small" onClick={() => setPick('look')}>모습 빌리기</button>
+					{mine ? <button class="btn small" onClick={async () => { await removeUserSprite(f.id); bump(x => x + 1); }}>그림 빼기</button> : <button class="btn small" onClick={addImg}>그림 넣기</button>}</div>
+			</div>
+		</div>
+		<h3 class="sec">타입 <small class="muted">두 개까지</small></h3>
+		<div class="type-filter fk-types">{ALL_TYPES.filter(t => t !== 'Stellar').map(t => <button class={f.t.includes(t) ? 'on' : ''} onClick={() => tog(t)}><TypeBadge type={t} small /></button>)}</div>
+		<h3 class="sec">종족값 <small class={total > 720 ? 'bad' : 'muted'}>합계 {total}</small></h3>
+		<div class="fk-stats">{STATS.map((k, i) => <label class="fk-stat"><span>{STAT_SHORT[k]}</span>
+			<input type="range" min={1} max={255} value={f.bs[i]} onInput={e => { const bs = f.bs.slice(); bs[i] = parseInt((e.target as HTMLInputElement).value, 10) || 1; up({ bs }); }} />
+			<input class="fk-num" type="number" min={1} max={255} value={f.bs[i]} onInput={e => { const bs = f.bs.slice(); bs[i] = Math.max(1, Math.min(255, parseInt((e.target as HTMLInputElement).value, 10) || 1)); up({ bs }); }} /></label>)}</div>
+		<h3 class="sec">기본 특성</h3>
+		<button class="pick-row" onClick={() => setPick('ab')}><span class="pick-name">{abilityKo(f.ab)}<small class="muted block">{abilityDesc(f.ab)}</small></span><span class="btn small">바꾸기</span></button>
+		<p class="muted small">기술은 팀에 넣은 뒤 포켓몬 편집에서 고릅니다(치트 팀은 모든 기술 가능). 울음소리·무게는 모습을 빌린 포켓몬을 따릅니다. 넣은 그림은 앞·뒤 모두에 쓰여요.</p>
+		<button class="btn big primary" onClick={done}>{isNew ? '만들기' : '저장'}</button>
+		{pick === 'ab' && <Modal title="기본 특성" onClose={() => setPick(null)}><AbilityPicker onPick={a => { up({ ab: a }); setPick(null); }} /></Modal>}
 	</Screen>;
 }
 /** 배틀 중에만 되는 모습(메가진화·원시회귀 등)의 능력치 보기: 종족값과 레벨 50 실수치 (고를 수는 없음) */

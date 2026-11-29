@@ -1,4 +1,5 @@
 /** 빌드 시 만든 dex.json 을 감싸는 도우미 */
+import { getUserSprite } from './user-sprites';
 import DEX from './gen/dex.json';
 import { MD_ACC, MD_LEARN_BY, MD_ABIL_DESC } from './ps/champions-md';
 
@@ -212,7 +213,8 @@ export function allSpecies(gen: Gen) {
 	const out: ReturnType<typeof speciesData>[] = [];
 	for (const id in D.species) {
 		const s = D.species[id];
-		if (!s.g[gen]) continue;
+		if (!s.g[gen] || (s as any).fk) continue;   // 커스텀 포켓몬은 치트 팀의 목록에서만 따로
+
 		out.push(speciesData(id, gen));
 	}
 	return out.sort((a, b) => a!.num - b!.num || a!.id.length - b!.id.length);
@@ -321,8 +323,10 @@ export function bst(id: string, gen: Gen) {
 }
 
 /** 쇼다운 스프라이트 ID (예: rotom-wash) */
-export function spriteId(id: string) {
+export function spriteId(id: string): string {
 	const s = D.species[toID(id)];
+	// 커스텀 포켓몬: 직접 넣은 그림이 있으면 제 id, 없으면 기준 포켓몬의 그림
+	if ((s as any)?.fk) return getUserSprite(toID(id)) ? toID(id) : spriteId((s as any).look);
 	if (!s) {
 		// 거다이맥스 모습: 'charizardgmax' → 'charizard-gmax'
 		const g = /^(.*)gmax$/.exec(toID(id));

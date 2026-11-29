@@ -7,6 +7,7 @@ import { PickScreen, InfoScreen, SwapScreen, ChoiceScreen, BracketView } from '.
 import { randomTeam, randomSetFor, cloneSet, dedupeItems, rng, factoryTeam, assignGimmicks, fitSetToMega, FACTORY_TIERS, type PSet , capLegends } from './sets';
 import { NAMED, CUPS, REGIONS, REGION_COLOR, regionLabel, randomTrainer, namedById, namedSprite, namedLines, namedTitle, type NamedTrainer } from './trainers';
 import { SPRITE_URL, trainerImgError } from './trainer-lines';
+import { loadCTrainers, editCustomTrainer, ctTeam, ctLabel, ctDesc, ctSkill, CTIcon, CT_MAX, type CTrainer } from './custom-trainers';
 import { loadTeams, loadSettings, saveSettings, load, save, remove, updateRecords, loadRecords, type SavedTeam } from './store';
 import { BGM_CHOICES, playMusic, stopMusic } from './sound';
 import { awardSymbol, SYMBOL_INFO, updateStats, type SymbolKind } from './stats';
@@ -1010,16 +1011,30 @@ export async function runFree() {
 	if (my === BACK) return;
 	// 상대 팀: 저장된 팀 / 무작위 (치트 팀은 '치트 팀 허용'일 때만)
 	const teams = loadTeams().filter(t => t.sets.length >= 1 && (cheat || !t.cheat));
-	const oppPick = await ask<SavedTeam | 'random' | 'strong' | 'ranker' | typeof BACK>(r => <ChoiceScreen title="상대 팀" onBack={() => r(BACK)}
-		options={[
-			{ value: 'random' as const, label: '무작위 팀', desc: '일반 트레이너의 무작위 6마리', icon: '🎲', fixed: true },
-			{ value: 'strong' as const, label: '강한 무작위 팀', desc: '준전설 포함 · 메가·Z 소지', icon: '🔥', fixed: true },
-			{ value: 'ranker' as const, label: '상위 랭커 팀', desc: `랭크배틀·대회 상위 구축 · 지금 룰에서 ${rankerCount(isDoubles(fmt))}팀 (${rankerSources(isDoubles(fmt)).join(', ') || '없음'})`, icon: '🏆', disabled: !rankerCount(isDoubles(fmt)), fixed: true },
-			...teams.map(t => ({ value: t, label: t.name, desc: t.sets.map(s => speciesKo(s.species)).join(' · '),
-				icon: <span class="mini"><img class="sprite" src={gen5Icon(spriteId(t.sets[0].species))} /></span> })),
-		]} onPick={r} search="팀 이름·포켓몬으로 찾기 (초성 가능)" />);
+	// 상대: 무작위 · 커스텀 트레이너(custom-trainers.tsx — 치트 팀을 맡긴 트레이너는 '치트 팀 허용'일 때만) · 저장된 내 팀
+	type OppPick = SavedTeam | 'random' | 'strong' | 'ranker' | { ct: CTrainer } | 'ct-new' | typeof BACK;
+	let oppPick: OppPick;
+	while (true) {
+		const cts = loadCTrainers().filter(t => { const tm = ctTeam(t); return !tm || cheat || !tm.cheat; });
+		oppPick = await ask<OppPick>(r => <ChoiceScreen title="상대 고르기" onBack={() => r(BACK)}
+			options={[
+				{ value: 'random' as const, label: '무작위 팀', desc: '일반 트레이너의 무작위 6마리', icon: '🎲', fixed: true, group: '무작위 상대' },
+				{ value: 'strong' as const, label: '강한 무작위 팀', desc: '준전설 포함 · 메가·Z 소지', icon: '🔥', fixed: true, group: '무작위 상대' },
+				{ value: 'ranker' as const, label: '상위 랭커 팀', desc: `랭크배틀·대회 상위 구축 · 지금 룰에서 ${rankerCount(isDoubles(fmt))}팀 (${rankerSources(isDoubles(fmt)).join(', ') || '없음'})`, icon: '🏆', disabled: !rankerCount(isDoubles(fmt)), fixed: true, group: '무작위 상대' },
+				...cts.map(t => ({ value: { ct: t }, label: ctLabel(t), desc: ctDesc(t), icon: <CTIcon t={t} />, group: `커스텀 트레이너 (${cts.length})` })),
+				{ value: 'ct-new' as const, label: '커스텀 트레이너 만들기', desc: '모습·이름·대사를 정하고 내 팀을 맡깁니다', icon: <b class="ct-plus">＋</b>, fixed: true, disabled: loadCTrainers().length >= CT_MAX, group: `커스텀 트레이너 (${cts.length})` },
+				...teams.map(t => ({ value: t, label: t.name, desc: t.sets.map(s => speciesKo(s.species)).join(' · '), group: '내 팀을 상대로',
+					icon: <span class="mini"><img class="sprite" src={gen5Icon(spriteId(t.sets[0].species))} /></span> })),
+			]} onPick={r} search="이름·포켓몬으로 찾기 (초성 가능)" />);
+		if (oppPick === 'ct-new') { await editCustomTrainer(); continue; }
+		// 팀을 아직 맡기지 않은 트레이너: 편집 화면으로
+		if (typeof oppPick === 'object' && 'ct' in oppPick && !ctTeam(oppPick.ct)) { await editCustomTrainer(oppPick.ct); continue; }
+		break;
+	}
 	if (oppPick === BACK) return;
-	const level = await ask<'s' | 'n' | 'h' | typeof BACK>(r => <ChoiceScreen title="상대 AI 실력" onBack={() => r(BACK)} options={[
+	const ct = typeof oppPick === 'object' && 'ct' in oppPick ? oppPick.ct : null;
+	// 커스텀 트레이너는 정해 둔 AI 실력으로
+	const level = ct ? ct.skill : await ask<'s' | 'n' | 'h' | typeof BACK>(r => <ChoiceScreen title="상대 AI 실력" onBack={() => r(BACK)} options={[
 		{ value: 'n' as const, label: '보통', desc: '체육관 관장 수준', icon: '●' },
 		{ value: 'h' as const, label: '강함', desc: '챔피언 수준 — 기믹과 교체를 가장 잘 씀', icon: '◆' },
 		{ value: 's' as const, label: '약함', desc: '실수가 잦음', icon: '○' },
@@ -1036,7 +1051,9 @@ export async function runFree() {
 		else if (oppPick === 'random') oppTeam = withLevel(randomTeam({ gen: 9, size: 6, minBst: 470, maxBst: 600, doubles: isDoubles(fmt), quality: 0.5 }), lvl(opts));
 		else if (oppPick === 'strong') oppTeam = withLevel(randomTeam({ gen: 9, size: 6, minBst: 520, allowSubLegend: true, doubles: isDoubles(fmt), quality: 0.9 }), lvl(opts));
 		else if (oppPick === 'ranker') { const rk = rankerTeam(isDoubles(fmt), lvl(opts), 0.9)!; oppTeam = withLevel(rk.team, lvl(opts)); oppTitle = `랭커`; oppName = tr.name; }
-		else { oppTeam = oppPick.cheat ? oppPick.sets.map(cloneSet) : withLevel(oppPick.sets.map(cloneSet), lvl(opts)); oppName = oppPick.name; oppTitle = '팀'; oppSprite = rng.pick(['acetrainer-gen4', 'acetrainerf-gen4', 'veteran-gen4']); }
+		else if (ct) { const tm = ctTeam(ct)!; oppTeam = tm.cheat ? tm.sets.map(cloneSet) : withLevel(tm.sets.map(cloneSet), lvl(opts)); oppName = ct.name; oppTitle = ct.title; oppSprite = ct.sprite;
+			oppLines = { ...(ct.lines.intro ? { intro: ct.lines.intro } : {}), ...(ct.lines.win ? { win: ct.lines.win } : {}), ...(ct.lines.lose ? { lose: ct.lines.lose } : {}) }; }
+		else { const oppPick1 = oppPick as SavedTeam; oppTeam = oppPick1.cheat ? oppPick1.sets.map(cloneSet) : withLevel(oppPick1.sets.map(cloneSet), lvl(opts)); oppName = oppPick1.name; oppTitle = '팀'; oppSprite = rng.pick(['acetrainer-gen4', 'acetrainerf-gen4', 'veteran-gen4']); }
 		const myTeam = my;
 		const size = await ask<number>(r => <ChoiceScreen title="참가 마릿수" onBack={() => r(0)} options={[
 			{ value: n, label: `${n}마리 (${isDoubles(fmt) ? '더블' : '싱글'} 표준)`, desc: '상대 팀을 보고 고릅니다', icon: String(n) },
@@ -1048,8 +1065,8 @@ export async function runFree() {
 		if (picked === BACK) return;   // 메뉴로
 		const oppSel = size < oppTeam.length ? aiPickEntry(oppTeam, myTeam, size, isDoubles(fmt), skill) : oppTeam;
 		const res = await battle({
-			gen: 9, doubles: isDoubles(fmt), aiSkill: skill, bg: rng.pick([...OUTDOOR_BGS]), label: modeName, noRecord: true, cheat, inverse: opts.inverse,
-			p1: { name: playerName(), team: picked, sprite: playerSprite() }, p2: { name: oppName, title: oppTitle, team: oppSel, preview: oppTeam, sprite: oppSprite, lines: oppLines },
+			gen: 9, doubles: isDoubles(fmt), aiSkill: skill, bg: rng.pick([...OUTDOOR_BGS]), label: modeName, noRecord: true, cheat, inverse: opts.inverse, ...(ct && ct.music !== 'battle' ? { music: ct.music } : {}),
+			p1: { name: playerName(), team: picked, sprite: playerSprite() }, p2: { name: oppName, title: oppTitle, team: oppSel, preview: oppTeam, sprite: oppSprite, line: oppLines?.intro, lines: oppLines },
 		});
 		const again = await ask<'same' | 'new' | 'quit'>(r => <InfoScreen title={modeName} heading={res.win ? '승리!' : '패배…'}
 			actions={[{ label: '같은 상대와 다시', onClick: () => r('same') }, { label: '다른 상대와', kind: 'ghost', onClick: () => r('new') }, { label: '메뉴로', kind: 'ghost', onClick: () => r('quit') }]} />);
