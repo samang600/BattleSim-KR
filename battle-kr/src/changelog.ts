@@ -6,8 +6,8 @@ declare const __APP_VERSION__: string;
 export const APP_VERSION: string = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0';
 
 export const CHANGELOG: Change[] = [
-	{ ver: '2.88.0', date: '2026-11-29', title: '커스텀 트레이너 · 커스텀 포켓몬', items: [
-		['new', '「커스텀 트레이너」: 모습·이름·대사를 정하고 내 팀을 맡긴 나만의 상대를 만들어 프리 배틀에서 싸울 수 있어요.'],
+	{ ver: '2.88.1', date: '2026-11-29', title: '커스텀 트레이너 · 커스텀 포켓몬', items: [
+		['new', '「커스텀 트레이너」: 모습·이름·대사를 정하고 내 팀을 맡긴 나만의 상대를 만들어 프리 배틀에서 싸울 수 있어요. 배틀타워에 특별 트레이너로 나오게 할 수도 있습니다.'],
 		['new', '치트 팀에서 「커스텀 포켓몬」을 만들 수 있습니다 — 이름·타입·종족값·특성을 정하고 그림도 넣을 수 있어요.'],
 	] },
 	{ ver: '2.87.4', date: '2026-11-29', title: '연승 도전 다듬기', items: [

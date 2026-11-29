@@ -7,7 +7,7 @@ import { PickScreen, InfoScreen, SwapScreen, ChoiceScreen, BracketView } from '.
 import { randomTeam, randomSetFor, cloneSet, dedupeItems, rng, factoryTeam, assignGimmicks, fitSetToMega, FACTORY_TIERS, type PSet , capLegends } from './sets';
 import { NAMED, CUPS, REGIONS, REGION_COLOR, regionLabel, randomTrainer, namedById, namedSprite, namedLines, namedTitle, type NamedTrainer } from './trainers';
 import { SPRITE_URL, trainerImgError } from './trainer-lines';
-import { loadCTrainers, editCustomTrainer, ctTeam, ctLabel, ctDesc, ctSkill, CTIcon, CT_MAX, type CTrainer } from './custom-trainers';
+import { towerCustom, loadCTrainers, editCustomTrainer, ctTeam, ctLabel, ctDesc, ctSkill, CTIcon, CT_MAX, type CTrainer } from './custom-trainers';
 import { loadTeams, loadSettings, saveSettings, load, save, remove, updateRecords, loadRecords, type SavedTeam } from './store';
 import { BGM_CHOICES, playMusic, stopMusic } from './sound';
 import { awardSymbol, SYMBOL_INFO, updateStats, type SymbolKind } from './stats';
@@ -357,7 +357,11 @@ export async function runTower() {
 		// (저장할 때와 배틀 규칙이 달라졌으면 새 규칙으로 다시 뽑음)
 		const rule = loadSettings().battleRule;
 		const keep = state.next?.streak === state.streak && (!state.next.rule || state.next.rule === rule);
-		const opp: any = keep ? state.next!.opp
+		// 커스텀 트레이너(custom-trainers.tsx): 배틀타워 등장을 켜 둔 트레이너가 정한 승부에 또는 가끔 특별 트레이너로 (멀티·타워 타이쿤 승부 제외)
+		const ctT = !keep && fmt !== 'multi' ? towerCustom(state.streak + 1) : null;
+		const ctOpp = () => { const tm = ctTeam(ctT!)!, n = teamSize(fmt), sk = ctSkill(ctT!), sets = tm.sets.map(cloneSet);
+			return { name: ctT!.name, title: ctT!.title, sprite: ctT!.sprite, team: dedupeItems(sets.length > n ? aiPickEntry(sets, state!.team, n, isDoubles(fmt), sk) : sets), skill: sk, boss: '', line: ctT!.lines.intro, lines: { ...ctT!.lines }, special: true, music: ctT!.music === 'battle' ? undefined : ctT!.music }; };
+		const opp: any = keep ? state.next!.opp : ctT ? ctOpp()
 			: fmt === 'multi' ? towerPair(state.streak, !!opts.mono, opts.diff) : towerOpponent(state.streak, fmt, state.team, !!opts.mono, opts.diff);
 		if (!keep) { state.next = { streak: state.streak, opp, rule }; save(TOWER_KEY(fmt, opts), state); }
 		const partnerT = state.partner ? namedById(state.partner.id) : null;

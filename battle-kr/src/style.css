@@ -2482,6 +2482,10 @@ html { image-rendering: pixelated; }
 .ct-plus { font-size: 22px; line-height: 1; color: var(--yellow); }
 .av-cell .ct-plus { height: 64px; display: flex; align-items: center; justify-content: center; font-size: 30px; }
 .fk-head ~ .set-row input, .set-row > input { flex: 1; min-width: 0; }
+.ct-tw .seg { flex: 1; }
+.ct-no { gap: 6px; } .ct-no input { flex: none; width: 72px; text-align: center; } .ct-no .btn { flex: none; width: 36px; height: 34px; padding: 0; display: flex; align-items: center; justify-content: center; }
+.ct-no .ct-no-t { width: auto; flex: 1; }
+.ct-no .tri { display: block; width: 8px; height: 12px; background: #fff; clip-path: polygon(100% 0, 100% 100%, 0 50%); } .ct-no .tri.r { clip-path: polygon(0 0, 100% 50%, 0 100%); }
 /* 2vs2: 상대 두 사람의 엔트리 — 사람별 세로줄, 아이콘만 */
 .opk-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; clip-path: var(--clip2);
 	background: linear-gradient(180deg, #d84a74 0 34%, #c43a64 34% 70%, #ae2c56 70% 100%);
