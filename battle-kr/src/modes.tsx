@@ -33,7 +33,20 @@ export type Diff = 'easy' | 'normal' | 'hard';
 const DIFF_LABEL: { [k in Diff]: string } = { easy: '쉬움', normal: '보통', hard: '어려움' };
 /** 난이도만큼 세트(7연승)를 당기거나 미룸: 쉬움 -2세트, 어려움 +3세트 */
 export type OptKey = Exclude<keyof BattleOpts, 'diff'>;
-const defaultOpts = (): BattleOpts => ({ cheat: false, level100: false, inverse: false, mono: false });
+/** 최근에 고른 설정(난이도·옵션 체크·형식)을 모드별로 기억: 저장 `lastopts` = { 모드: { cheat, level100, inverse, mono, diff, fmt } } */
+const LAST_KEY = 'lastopts';
+const lastOf = (k?: string): any => (k && load<any>(LAST_KEY, {})[k]) || {};
+export function rememberOpts(o: BattleOpts, extra: any = {}) {
+	const k: string | undefined = (o as any)._k;   // 최근 설정을 기억할 이름 (defaultOpts 가 붙임)
+	if (!k) return;
+	const all = load<any>(LAST_KEY, {});
+	all[k] = { ...all[k], cheat: !!o.cheat, level100: !!o.level100, inverse: !!o.inverse, mono: !!o.mono, diff: o.diff, ...extra };
+	save(LAST_KEY, all);
+}
+/** 최근에 고른 형식 (선택지에 「최근」 표시) */
+export const lastFmt = (k: string): string | undefined => lastOf(k).fmt;
+export const defaultOpts = (k?: string): BattleOpts => { const l = lastOf(k);
+	return { cheat: !!l.cheat, level100: !!l.level100, inverse: !!l.inverse, mono: !!l.mono, ...(l.diff ? { diff: l.diff as Diff } : {}), ...(k ? { _k: k } : {}) } as BattleOpts; };
 const lvl = (o: BattleOpts) => o.level100 ? 100 : 50;
 /** 치트·거꾸로 배틀은 전적·연승에 반영하지 않음 */
 const noRec = (o: BattleOpts) => o.cheat || o.inverse;
@@ -53,12 +66,12 @@ export function OptsBox({ opts, show, diff }: { opts: BattleOpts; show: OptKey[]
 	const [, force] = useState(0);
 	return <div class="opts-box">
 		{diff && <div class="set-row"><span>난이도</span><div class="seg">{(['easy', 'normal', 'hard'] as Diff[]).map(d =>
-			<button class={(opts.diff || 'normal') === d ? 'on' : ''} onClick={() => { opts.diff = d; force(x => x + 1); }}>{DIFF_LABEL[d]}</button>)}</div></div>}
+			<button class={(opts.diff || 'normal') === d ? 'on' : ''} onClick={() => { opts.diff = d; rememberOpts(opts); force(x => x + 1); }}>{DIFF_LABEL[d]}</button>)}</div></div>}
 		{diff && <p class="muted small">{(opts.diff || 'normal') === 'easy' ? '쉬움: 일반 포켓몬 게임의 배틀시설 정도 난이도입니다.'
 			: opts.diff === 'hard' ? '어려움: 처음부터 강한 상대가 나옵니다.' : '보통: 쉬움보다 강하고, 연승할수록 빠르게 강해집니다.'} 난이도마다 기록·도전·심볼이 따로 저장됩니다.</p>}
 		{diff && <p class="muted small">BP — 쉬움: 2승마다 1 · 세트 보상 절반 / 보통: 1승마다 1 / 어려움: 1승마다 2 · 세트 보상 +3</p>}
 		{show.map(k => <label class="check opt">
-			<input type="checkbox" checked={!!opts[k]} onChange={() => { opts[k] = !opts[k]; force(x => x + 1); }} />
+			<input type="checkbox" checked={!!opts[k]} onChange={() => { opts[k] = !opts[k]; rememberOpts(opts); force(x => x + 1); }} />
 			<span><b>{OPT_INFO[k].label}</b><small>{OPT_INFO[k].desc}</small></span>
 		</label>)}
 	</div>;
@@ -139,17 +152,20 @@ export function playerSprite() { return loadSettings().playerSprite || 'lucas'; 
 export function withLevel(team: PSet[], level: number) { return team.map(s => ({ ...cloneSet(s), level })); }
 
 async function chooseFormat(title: string, desc?: string, extended = false, opts?: BattleOpts, show: OptKey[] = ALL_OPTS, multi = false, diff = false): Promise<Fmt | typeof BACK> {
-	return ask<Fmt | typeof BACK>(r => <ChoiceScreen title={title} onBack={() => r(BACK)}
+	const last = (opts as any)?._k ? lastFmt((opts as any)._k) : undefined, bd = (f: Fmt) => last === f ? { badge: '최근' } : {};
+	const fmt = await ask<Fmt | typeof BACK>(r => <ChoiceScreen title={title} onBack={() => r(BACK)}
 		intro={desc ? <p class="hint">{desc}</p> : undefined} footer={opts && <OptsBox opts={opts} show={show} diff={diff} />}
 		options={[
-			{ value: 'singles' as Fmt, label: extended ? '싱글 3vs3' : '싱글배틀', desc: '1대1로 싸웁니다 · 3마리', icon: '①' },
-			{ value: 'doubles' as Fmt, label: extended ? '더블 4vs4' : '더블배틀', desc: '2마리씩 동시에 싸웁니다 · 4마리', icon: '②' },
+			{ ...bd('singles'), value: 'singles' as Fmt, label: extended ? '싱글 3vs3' : '싱글배틀', desc: '1대1로 싸웁니다 · 3마리', icon: '①' },
+			{ ...bd('doubles'), value: 'doubles' as Fmt, label: extended ? '더블 4vs4' : '더블배틀', desc: '2마리씩 동시에 싸웁니다 · 4마리', icon: '②' },
 			...(extended ? [
-				{ value: 'singles6' as Fmt, label: '싱글 6vs6', desc: '6마리 전원으로 풀배틀', icon: '⑥' },
-				{ value: 'doubles6' as Fmt, label: '더블 6vs6', desc: '6마리 전원으로 더블 풀배틀', icon: '⑥' },
+				{ ...bd('singles6'), value: 'singles6' as Fmt, label: '싱글 6vs6', desc: '6마리 전원으로 풀배틀', icon: '⑥' },
+				{ ...bd('doubles6'), value: 'doubles6' as Fmt, label: '더블 6vs6', desc: '6마리 전원으로 더블 풀배틀', icon: '⑥' },
 			] : []),
-			...(multi ? [{ value: 'multi' as Fmt, label: '멀티배틀', desc: '파트너 트레이너와 2마리씩 · 상대 2명과 더블배틀 (파트너 포켓몬은 파트너가 지시)', icon: '👥' }] : []),
+			...(multi ? [{ ...bd('multi'), value: 'multi' as Fmt, label: '멀티배틀', desc: '파트너 트레이너와 2마리씩 · 상대 2명과 더블배틀 (파트너 포켓몬은 파트너가 지시)', icon: '👥' }] : []),
 		]} onPick={r} />);
+	if (fmt !== BACK && opts) rememberOpts(opts, { fmt });
+	return fmt;
 }
 
 /** 내 팀 고르기: 저장된 팀 또는 렌탈. 일반 팀·렌탈은 level 로 맞추고, 치트 팀(cheat 허용 시)은 만든 레벨 그대로 */
@@ -311,7 +327,7 @@ function towerPair(streak: number, mono: boolean, diff: Diff = 'normal') {
 }
 
 export async function runTower() {
-	const opts = defaultOpts();
+	const opts = defaultOpts('tower');
 	const fmt = await chooseFormat('배틀타워', '레벨 50 · 7연승마다 1세트 · 기믹은 설정의 배틀 규칙을 따름', true, opts, [...ALL_OPTS, 'mono'], true, true);
 	if (fmt === BACK) return;
 	let state = load<TowerState | null>(TOWER_KEY(fmt, opts), null);
@@ -471,7 +487,7 @@ function factoryPool0(grade: FGrade, level: number, size: number, exclude?: Set<
 }
 
 export async function runFactory() {
-	const opts = defaultOpts();
+	const opts = defaultOpts('factory');
 	const fmt = await chooseFormat('배틀팩토리', '빌린 포켓몬으로 싸우는 시설 · 이길 때마다 상대 포켓몬과 교환 가능 · 세트가 오를수록 강한 렌탈', true, opts, ['inverse', 'mono'], false, true);
 	/** 난이도별 렌탈·상대 등급 (FACTORY_LADDER) */
 	const diff: Diff = opts.diff || 'normal';
@@ -626,7 +642,7 @@ export async function runPWT(ctx?: ArenaCtx) {
 		options={CUPS.filter(c => !ctx || !c.rental).map(c => { const why = ctx?.lock?.(c.id); return { value: c, label: c.name, desc: why ? `잠김 — ${why}` : c.desc, disabled: !!why, badge: wins(c.id) ? `🏆×${wins(c.id)}` : undefined, icon: why ? '🔒' : '🏟' }; })}
 		onPick={r} />);
 	if (cup === BACK) return;
-	const opts = defaultOpts();
+	const opts = defaultOpts(ctx ? undefined : 'pwt');
 	const fmt = await chooseFormat(cup.name, undefined, false, ctx ? undefined : opts, cup.rental ? ['level100', 'inverse'] : ALL_OPTS);
 	if (fmt === BACK) return;
 	const n = isDoubles(fmt) ? 4 : 3;
@@ -768,7 +784,7 @@ export async function runNamed() {
 					icon: <img class="trainer-icon" src={SPRITE_URL(namedSprite(x))} onError={trainerImgError} />,
 				}))} onPick={r} />);
 			if (t === BACK) break;
-			const opts = defaultOpts();
+			const opts = defaultOpts('named');
 			const mode = await ask<'s3' | 's6' | 'd4' | 'd6' | typeof BACK>(r => <ChoiceScreen title={`${t.name} · 규칙`} onBack={() => r(BACK)}
 				intro={<p class="hint">“{t.line}”</p>} footer={<OptsBox opts={opts} show={ALL_OPTS} />}
 				options={[
@@ -921,7 +937,7 @@ export async function runRank(ctx?: ArenaCtx) {
 	const season = seasonOf();
 	const settled = !!loadRecords().rankNotice;   // 앱 시작 때 처리했어도 랭크 매치에 들어오면 한 번 알림
 	if (settled) updateRecords(r => { r.rankNotice = undefined; });
-	const opts = defaultOpts();
+	const opts = defaultOpts(ctx ? undefined : 'rank');
 	const kOf = (f: string) => f + rt() + (ctx ? CH_TAG : '');
 	const fmt = await ask<RankFmt | typeof BACK>(r => <ChoiceScreen title={ctx ? '랭크 매치' : '모의 랭크 매치'} onBack={() => r(BACK)}
 		intro={<>{seasonMsg && <p class="hint warn">🏁 {seasonMsg}</p>}<p class="hint">📅 시즌 {season.no} · {seasonLeft()} (매주 월요일 0시에 새 시즌, RP 는 60%로 줄어듦)</p>{settled && <p class="hint warn">⚠ 지난 랭크 매치가 끝나기 전에 앱이 꺼져서 패배로 처리했어요.</p>}<p class="hint">포켓몬 챔피언스 방식: 6마리를 등록하고 상대 엔트리를 본 뒤 참가 포켓몬을 고릅니다. 이기면 RP가 올라 등급이 오르고, 올라갈수록 상대 포켓몬과 AI가 강해집니다.</p></>}
@@ -1007,7 +1023,7 @@ export async function runRank(ctx?: ArenaCtx) {
 // ───────────── 프리 배틀 ─────────────
 export async function runFree() {
 	const modeName = '프리 배틀';
-	const opts = defaultOpts();
+	const opts = defaultOpts('free');
 	const fmt = await chooseFormat(modeName, '내 팀으로, 내가 만든 다른 팀이나 무작위 팀과 바로 대전합니다. 기록에는 남지 않아요.', false, opts);
 	if (fmt === BACK) return;
 	const cheat = opts.cheat;

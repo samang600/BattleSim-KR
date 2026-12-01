@@ -11,7 +11,7 @@ import { aiPickEntry } from './smogon';
 import { chooseAI } from './ai';
 import { Dex } from '../../sim/dex';
 import { speciesKo, toID, ALL_TYPES, typeKo } from './data';
-import { BACK, battle, chooseTeam, withLevel, namedTeam, playerName, playerSprite, BgmRow, josa, confirmQuit, towerOpponent, ROLE_ORDER, namedMusic, isDoubles, symbolScreen, OptsBox, type Fmt, type BattleOpts } from './modes';
+import { BACK, battle, chooseTeam, withLevel, namedTeam, playerName, playerSprite, BgmRow, josa, confirmQuit, towerOpponent, ROLE_ORDER, namedMusic, isDoubles, symbolScreen, OptsBox, defaultOpts, type Fmt, type BattleOpts } from './modes';
 import { updateStats, loadStats, setMax, BOSS_LEN, awardSymbol } from './stats';
 import { earnBP, setClearBP, BRAIN_BP } from './rewards';
 
@@ -83,7 +83,7 @@ const PALACE_KEY = (fmt: Fmt, cheat = false) => `palace-${fmt}${rt()}${cheat ? '
 interface PalaceState { fmt: Fmt; team: PSet[]; streak: number }
 export async function runPalace() {
 	// 치트 팀 허용: 전적·연승·BP·심볼에 반영하지 않고, 도전도 따로 저장
-	const opts: BattleOpts = { cheat: false, level100: false, inverse: false };
+	const opts: BattleOpts = defaultOpts('palace');
 	const fmt = await ask<Fmt | typeof BACK>(r => <ChoiceScreen title="배틀팰리스" onBack={() => r(BACK)} footer={<OptsBox opts={opts} show={['cheat']} />}
 		intro={<p class="hint">포켓몬이 <b>성격</b>대로 스스로 기술을 고릅니다. 트레이너는 지켜볼 뿐! HP가 절반 이하가 되면 성격에 따라 싸우는 방식이 바뀝니다. 21·42번째에는 팰리스 메이븐이 나옵니다. (레벨 50 · 기믹 없음)</p>}
 		options={[{ value: 'singles' as Fmt, label: '싱글 3vs3', desc: '1대1 · 3마리', icon: '①' }, { value: 'doubles' as Fmt, label: '더블 4vs4', desc: '2마리씩 · 4마리', icon: '②' }]} onPick={r} />);
