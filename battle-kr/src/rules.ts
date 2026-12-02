@@ -67,7 +67,7 @@ export const POOLS: (Choice & { gimmick: string; maxNum?: number; noFuture?: boo
 	{ id: 'swsh', name: '소드·실드', gimmick: 'd_one', avail: 'w', maxNum: 905, era: '8', mod: 'kr8', lsMode: 'era', itemAv: 'w', desc: '소드·실드(DLC 포함)의 포켓몬·도구, 그때의 종족값·특성·기술' },
 	{ id: 'usum', name: '7세대까지', gimmick: 'mz_each', avail: '7', maxNum: 809, noFuture: true, era: '7', mod: 'kr7', lsMode: 'era', itemAv: '7', desc: '울트라썬·문까지의 포켓몬(1~7세대)·도구, 그때의 종족값·특성·기술' },
 	{ id: 'xy', name: '6세대까지', gimmick: 'm_one', avail: '6', maxNum: 721, noFuture: true, era: '6', mod: 'kr6', lsMode: 'era', itemAv: '6', desc: 'X·Y/오메가루비·알파사파이어까지의 포켓몬(1~6세대)·도구, 그때의 종족값·특성·기술' },
-	{ id: 'champmd', subPar: ['no', 'no'], name: '챔피언스 M-D', gimmick: 'm_one', avail: 'c', legends: ['no', 'no'], era: '', mod: 'krchamp', lsMode: 'champ', itemAv: 'c', md: true, desc: '포켓몬 챔피언스 레귤레이션 M-D(2026.12~) — M-C 의 포켓몬에 싸리용·히드런(메가진화 포함)이 더해지고, 기술 명중률·새로 배우는 기술·특성 조정이 들어감' },
+	{ id: 'champmd', subPar: ['no', 'no'], name: '챔피언스 M-D', gimmick: 'm_one', avail: 'd', legends: ['no', 'no'], era: '', mod: 'krchamp', lsMode: 'champ', itemAv: 'd', md: true, desc: '포켓몬 챔피언스 레귤레이션 M-D(2026.12.2~) — M-C 의 포켓몬에 24종(히드런·라티아스·라티오스·레지 시리즈·성검사 3종·어써러셔·싸리용 등)과 메가진화 4종, 도구 8종(구애머리띠·구애안경·돌격조끼·약점보험 등)이 더해지고, 기술 명중률·새로 배우는 기술·특성 조정이 들어감' },
 	{ id: 'champmc', subPar: ['no', 'no'], name: '챔피언스 M-C', gimmick: 'm_one', avail: 'c', legends: ['no', 'no'], era: '', mod: 'krchampc', lsMode: 'champ', itemAv: 'c', desc: '포켓몬 챔피언스 레귤레이션 M-C(2026.9~12)에 나오는 포켓몬과 메가진화' },
 	{ id: 'champmb', subPar: ['no', 'no'], name: '챔피언스 M-B', gimmick: 'm_one', avail: 'b', legends: ['no', 'no'], era: '', mod: 'krchampc', lsMode: 'champ', itemAv: 'b', desc: '레귤레이션 M-B(2026.6~9)에 나오는 포켓몬과 메가진화' },
 	{ id: 'champma', subPar: ['no', 'no'], name: '챔피언스 M-A', gimmick: 'm_one', avail: 'b', megaOnly: megaIds(MEGA_MA), legends: ['no', 'no'], era: '', mod: 'krchampc', lsMode: 'champ', itemAv: 'b', desc: '레귤레이션 M-A(2026.4~6, 출시 규칙) — 포켓몬은 M-B 기준, 메가진화 59종' },
@@ -81,11 +81,10 @@ export const LEGEND_MODES: Choice[] = [
 ];
 /** 챔피언스 풀의 메가: 그 레귤레이션에 나오는 메가 모습 */
 const champMegas = (flag: string) => new Set(Object.keys(RAW.species).filter(id => RAW.species[id].av?.includes(flag) && /mega/.test(id) && RAW.species[id].base));
-/** 챔피언스 M-D 에서 새로 나오는 포켓몬 (M-C 의 풀 + 이것): 싸리용(세 모습)·히드런과 그 메가진화 */
-const MD_EXTRA = ['tatsugiri', 'tatsugiridroopy', 'tatsugiristretchy', 'heatran'];
-for (const p of POOLS) if (p.id === 'champmc' || p.id === 'champmd') p.megaOnly = champMegas('c'); else if (p.id === 'champmb') p.megaOnly = champMegas('b');
-{ const md = POOLS.find(p => p.id === 'champmd')!; md.extra = new Set(MD_EXTRA);
-	md.megaOnly = new Set([...md.megaOnly!, ...Object.keys(RAW.species).filter(id => /mega/.test(id) && MD_EXTRA.includes(toID(RAW.species[id].base || '')))]); }
+for (const p of POOLS) if (p.id === 'champmc') p.megaOnly = champMegas('c'); else if (p.id === 'champmb') p.megaOnly = champMegas('b'); else if (p.id === 'champmd') p.megaOnly = champMegas('d');
+// 챔피언스 M-D 는 준전설(히드런·라티아스·라티오스·레지 시리즈·성검사)이 처음 나옴: 등장 표시 'd' 가 있는 준전설은 준전설 설정과 관계없이 쓸 수 있음
+{ const md = POOLS.find(p => p.id === 'champmd')!;
+	md.extra = new Set(Object.keys(RAW.species).filter(id => RAW.species[id].av?.includes('d') && !RAW.species[id].base && isSubLike(RAW.species[id].tags || []))); }
 
 /** 예전 규칙 id → 새 조합 */
 const LEGACY: { [id: string]: string } = {

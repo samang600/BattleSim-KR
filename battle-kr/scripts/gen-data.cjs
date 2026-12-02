@@ -145,6 +145,9 @@ const CHAMP = require(path.resolve(__dirname, '../src/ps/champions-moves.json'))
 const CHAMP_MOD = require(path.join(DIST, 'data/mods/champions/moves')).Moves;
 // Showdown champions 모드의 기술 배우기 목록 (포켓몬 챔피언스 기준, 폼마다 전부 적혀 있음) — 챔피언스 규칙에서 이 목록을 씀
 const CHAMP_LS = require(path.join(DIST, 'data/mods/champions/learnsets')).Learnsets;
+// 레귤레이션 M-D 에서 새로 나오는 포켓몬(어써러셔·히드런 등)의 기술 목록은 M-D 데이터에서 (이미 있던 포켓몬이 M-D 에서 새로 배우는 기술은 src/ps/champions-md.ts 의 MD_LEARN)
+const CHAMP_LS_MD = require(path.join(DIST, 'data/mods/championsregmd/learnsets')).Learnsets;
+const champLs = s => /[cb]/.test(availOf(s.id) || '') ? CHAMP_LS[s.id]?.learnset : /d/.test(availOf(s.id) || '') ? CHAMP_LS_MD[s.id]?.learnset : undefined;
 const champ = id => {
 	const m = {};
 	for (const k of ['type', 'basePower', 'accuracy', 'pp', 'target']) if (CHAMP_MOD[id] && CHAMP_MOD[id][k] !== undefined) m[k] = CHAMP_MOD[id][k];
@@ -169,8 +172,8 @@ function koName(cat, id, own) {
 	for (const t of [own, KO_NAMU[cat]?.[id]?.n, KO_API[cat]?.[id]?.n]) if (t && HANGUL.test(t)) return t;
 	return own;
 }
-// 게임·레귤레이션별 등장 여부 (규칙의 '포켓몬 풀'): s=스칼렛·바이올렛, w=소드·실드, 7=7세대, 6=6세대, c=챔피언스 M-C, b=챔피언스 M-B
-const AVAIL = [['s', Dex.forGen(9)], ['w', Dex.forGen(8)], ['7', Dex.forGen(7)], ['6', Dex.forGen(6)], ['c', Dex.mod('champions')], ['b', Dex.mod('championsregmb')]];
+// 게임·레귤레이션별 등장 여부 (규칙의 '포켓몬 풀'): s=스칼렛·바이올렛, w=소드·실드, 7=7세대, 6=6세대, c=챔피언스 M-C, b=챔피언스 M-B, d=챔피언스 M-D(data/mods/championsregmd — 업스트림 쇼다운의 M-D 데이터)
+const AVAIL = [['s', Dex.forGen(9)], ['w', Dex.forGen(8)], ['7', Dex.forGen(7)], ['6', Dex.forGen(6)], ['c', Dex.mod('champions')], ['b', Dex.mod('championsregmb')], ['d', Dex.mod('championsregmd')]];
 const availOf = id => AVAIL.map(([k, d]) => { const x = d.species.get(id); return x.exists && !x.isNonstandard ? k : ''; }).join('') || undefined;
 const itemAvailOf = id => AVAIL.map(([k, d]) => { const x = d.items.get(id); return x.exists && !x.isNonstandard ? k : ''; }).join('') || undefined;
 /** 그 세대 사양 (종족값·타입·특성): 9세대와 다른 것만 */
@@ -325,7 +328,7 @@ for (const s of dex9.species.all()) {
 			wt: s.weightkg,
 			ls: isBattleOnly ? undefined : learnable(dex9, s, GEN),
 			lg: isBattleOnly ? undefined : String.fromCharCode(...learnable(dex9, s, GEN).map(i => 48 + (LAST_MASK[moveIds[i]] || 0))),
-			cls: isBattleOnly || !CHAMP_LS[s.id]?.learnset || !/[cb]/.test(availOf(s.id) || '') ? undefined : Object.keys(CHAMP_LS[s.id].learnset).filter(id => moveIndex[id] !== undefined).map(id => moveIndex[id]),
+			cls: isBattleOnly || !champLs(s) ? undefined : Object.keys(champLs(s)).filter(id => moveIndex[id] !== undefined).map(id => moveIndex[id]),
 		} },
 	};
 	const sp = result.species[s.id], era = speciesEra(s, sp.g[GEN]);

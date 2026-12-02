@@ -6,6 +6,9 @@ import { loadSettings } from '../src/store';
 import { ruleById, applyRuleData, speciesAllowed, POOLS } from '../src/rules';
 import { randomTeam, toSimTeam, randomSetFor, factoryTeam, cloneSet } from '../src/sets';
 import { factoryPool, FACTORY_GRADES, towerOpponent } from '../src/modes';
+import { learnset as __lsFn, itemInPool as __itemIn } from '../src/data';
+import { itemAllowed as __itemOk, megaStoneAllowed as __megaOk } from '../src/rules';
+(window as any).__md = { learnset: __lsFn, itemInPool: __itemIn, itemAllowed: __itemOk, megaStoneAllowed: __megaOk };
 (window as any).__tower = towerOpponent;   // scripts/gen-tower-sheet.cjs (배틀타워 상대 표)
 import { setSmogon, aiPickEntry } from '../src/smogon';
 import { rankerTeam, rankerCount, rankerSources } from '../src/pokedb';

@@ -6,6 +6,10 @@ declare const __APP_VERSION__: string;
 export const APP_VERSION: string = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0';
 
 export const CHANGELOG: Change[] = [
+	{ ver: '2.89.0', date: '2026-12-02', title: '챔피언스 M-D 정식 데이터', items: [
+		['new', '챔피언스 M-D 룰에 정식 데이터를 넣었어요: 새 포켓몬 24종(히드런·라티아스·라티오스·레지 시리즈·어써러셔 등)과 메가진화 4종, 도구 8종(구애머리띠·구애안경·돌격조끼·약점보험 등).'],
+		['fix', 'M-D 조정: 명중 100%가 된 기술은 얼음숨결(얼어붙은바람 아님), 독폭주의 물리 위력 2배.'],
+	] },
 	{ ver: '2.88.2', date: '2026-12-01', title: '최근 설정 기억', items: [
 		['up', '아케이드 모드가 최근에 고른 난이도와 옵션을 모드별로 기억합니다. 마지막에 고른 형식에는 「최근」 표시가 붙어요.'],
 	] },
