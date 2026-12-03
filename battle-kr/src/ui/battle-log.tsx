@@ -5,7 +5,7 @@ import { h } from 'preact';
 import { PokeIcon, TYPE_COLOR } from './core';
 import { moveData, moveKo, toID } from '../data';
 
-export interface LogMeta { /** 프로토콜 명령 (move, switch, -damage …) */ c: string; foe?: boolean; /** 그때의 포켓몬 (아이콘) */ sp?: string; nick?: string; /** 기술 id */ mv?: string; /** [from] */ from?: string }
+export interface LogMeta { /** 프로토콜 명령 (move, switch, -damage …) */ c: string; foe?: boolean; /** 그때의 포켓몬 (아이콘) */ sp?: string; nick?: string; /** 기술 id */ mv?: string; /** [from] */ from?: string; /** 턴 끝의 날씨 안내([upkeep]) */ up?: boolean }
 type Item = { t: 'act'; foe: boolean; sp: string; nick: string; mv: string; body: any[] } | { t: 'loose'; body: any[] } | { t: 'ev'; foe?: boolean; gold?: boolean; text: string } | { t: 'field'; text: string };
 
 const HP_RE = /^\s*└ (상대 )?(.+) HP (\d+)(%?) → (\d+)(?:%| \/ (\d+))? \(([+−])(\d+)%?\)$/;
@@ -36,7 +36,13 @@ export function BattleLog({ log, meta }: { log: string[]; meta: (LogMeta | undef
 			if (m?.c === 'move' && m.mv && !hp) { cur = { t: 'act', foe: !!m.foe, sp: m.sp || '', nick: m.nick || '', mv: m.mv, body: [] }; out.push(cur); continue; }
 			const resid = !!m && (m.c === '-damage' || m.c === '-heal') && !!m.from && RESIDUAL.test(m.from);
 			if (m && EVENT.has(m.c) && !hp) { out.push({ t: 'ev', foe: m.foe, gold: GOLD.has(m.c), text: l }); cur = null; continue; }
-			if (m && FIELD.has(m.c) && !hp) { out.push({ t: 'field', text: clean(l) }); cur = null; continue; }
+			// 날씨·필드·장막: 기술로 생긴 것(리플렉터·비바라기, 깨트리기로 장막 부수기)은 그 기술 칸 안에, 턴 끝 안내·시간이 다 된 것·특성으로 생긴 것은 칸 밖에
+			if (m && FIELD.has(m.c) && !hp) {
+				const ends = m.c === '-fieldend' || m.c === '-sideend';
+				const inAct = cur?.t === 'act' && m.c !== 'upkeep' && !m.up && (ends ? /^move/.test(m.from || '') : !/^ability/.test(m.from || ''));
+				if (inAct) { (cur as any).body.push(<div class="g3-note">{clean(l)}</div>); continue; }
+				out.push({ t: 'field', text: clean(l) }); cur = null; continue;
+			}
 			// 턴 끝 효과·승부 결과·트레이너 대사(곁들인 정보 없음)는 기술 칸 밖에
 			if ((resid || !m || m.c === 'win' || m.c === 'tie') && cur?.t === 'act') cur = null;
 			const box = loose();

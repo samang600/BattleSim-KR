@@ -647,11 +647,11 @@ function typeTint(type: string) {
 			if (hp.maxhp) mon.maxhp = hp.maxhp;
 			if (hp.status === 'fnt') { mon.hp = 0; }
 			else mon.status = hp.status;
-			// 배틀 기록에 HP 증감 한 줄 (상대는 % 로만 보이므로 % 로) — 메시지 뒤에 붙도록 잠시 들고 있다가 넣음
+			// 배틀 기록에 HP 증감 한 줄 (내 편·상대 모두 % 로) — 메시지 뒤에 붙도록 잠시 들고 있다가 넣음
 			if (before !== mon.hp && !mon.away) {
 				const foe = !args[1].startsWith('p1'), pc = (v: number) => mon.maxhp ? Math.ceil(v / mon.maxhp * 100) : 0;
-				const a = foe ? pc(before) : before, b = foe ? pc(mon.hp) : mon.hp, d = b - a, u = foe ? '%' : '';
-				if (d) hpNoteRef.current.push(`    └ ${foe ? '상대 ' : ''}${mon.nick} HP ${a}${u} → ${b}${foe ? '%' : ` / ${mon.maxhp}`} (${d > 0 ? '+' : '−'}${Math.abs(d)}${u})`);
+				const a = pc(before), b = pc(mon.hp), d = b - a;
+				if (d) hpNoteRef.current.push(`    └ ${foe ? '상대 ' : ''}${mon.nick} HP ${a}% → ${b}% (${d > 0 ? '+' : '−'}${Math.abs(d)}%)`);
 			}
 			if (cmd === '-damage' && !kw.from) { animate(mon, 'hit', 450); if (pendingHitRef.current?.sound !== '') sfx(pendingHitRef.current?.sound || 'hit'); }
 			if (cmd === '-heal' && !('silent' in kw) && fxRef.current) { const pt = slotPoint(args[1]); if (pt) FX.sparkle(fxRef.current, pt, 'Grass', scale); sfx('heal'); }
@@ -975,7 +975,7 @@ function typeTint(type: string) {
 			if (!p) continue;
 			{ // 배틀 기록용: 이 줄이 무슨 일인지 (누구·기술) — 이 줄을 처리하는 동안 기록에 들어가는 글에 붙음
 				const id0 = p.args[1] || '', isMon = /^p[1-4][a-d]?: /.test(id0), mon0 = isMon ? activeMon(id0) : null;
-				curMetaRef.current = { c: p.cmd, ...(isMon ? { foe: !id0.startsWith('p1'), sp: mon0?.species, nick: mon0?.nick || id0.slice(id0.indexOf(': ') + 2) } : {}), ...(p.cmd === 'move' ? { mv: toID(p.args[2]) } : {}), ...(p.kw.from ? { from: String(p.kw.from) } : {}) }; }
+				curMetaRef.current = { c: p.cmd, ...(isMon ? { foe: !id0.startsWith('p1'), sp: mon0?.species, nick: mon0?.nick || id0.slice(id0.indexOf(': ') + 2) } : {}), ...(p.cmd === 'move' ? { mv: toID(p.args[2]) } : {}), ...(p.kw.from ? { from: String(p.kw.from) } : {}), ...('upkeep' in p.kw ? { up: true } : {}) }; }
 			let prev: { ident: string; fainted: boolean } | null = null;
 			if (p.cmd === 'switch' || p.cmd === 'drag') {
 				const side = sceneRef.current[p.args[1].slice(0, 2) as 'p1' | 'p2'];
