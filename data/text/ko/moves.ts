@@ -775,7 +775,7 @@ export const MovesText: { [id: IDEntry]: MoveText } = {
 		shortDesc: null, // NEEDS TRANSLATION
 	},
 	brickbreak: {
-		name: "깨뜨리다",
+		name: "깨트리기",
 		// Official flavor text: "수도로 기세 좋게 내려쳐서 상대를 공격한다. 빛의장막이나 리플렉터 등도 파괴할 수 있다."
 		desc: null, // NEEDS TRANSLATION
 		shortDesc: null, // NEEDS TRANSLATION
@@ -1291,7 +1291,7 @@ export const MovesText: { [id: IDEntry]: MoveText } = {
 		activate: "  {POKEMON:topic} 서로의 필드 효과를 교체했다!",
 	},
 	covet: {
-		name: "탐내다",
+		name: "탐내기",
 		// Official flavor text: "귀엽게 애교 부리며 상대에게 다가가 지니고 있는 도구를 뺏는다."
 		desc: null, // NEEDS TRANSLATION
 		shortDesc: null, // NEEDS TRANSLATION
