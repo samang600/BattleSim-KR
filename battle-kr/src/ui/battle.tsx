@@ -7,6 +7,7 @@ import { KoreanText, parseLine, effectInfo, type ParsedLine } from '../text';
 import { moveData, moveKo, speciesData, speciesKo, toID, abilityKo, itemKo, natureKo, STAT_SHORT, STAT_KO, typeKo, abilityDesc,
 	itemDesc, RAW, floats, type Gen } from '../data';
 import { toSimTeam, conceptBall, type PSet } from '../sets';
+import { BattleLog, type LogMeta } from './battle-log';
 import { loadSettings, updateRecords, saveReplay, newId, save as saveKey } from '../store';
 import { emitBattleEnd } from '../battle-hooks';
 import { loadWallet, itemById } from '../rewards';
@@ -206,6 +207,8 @@ export function BattleView({ setup, onEnd: onEnd0 }: { setup: BattleSetup; onEnd
 	const skipRef = useRef<(() => void) | null>(null);
 	const wakeRelease = useRef<(() => void) | null>(null);
 	const logRef = useRef<string[]>([]);
+	/** 기록 줄마다 곁들이는 정보 (battle-log.tsx): 그 줄을 넣을 때 처리하던 프로토콜 줄 */
+	const logMetaRef = useRef<(LogMeta | undefined)[]>([]), curMetaRef = useRef<LogMeta | undefined>(undefined);
 	const hpNoteRef = useRef<string[]>([]);
 	const wide = useWide();
 	const land = useWide(LAND_Q);
@@ -970,6 +973,9 @@ function typeTint(type: string) {
 			if (deadRef.current) return;
 			const p = parseLine(line);
 			if (!p) continue;
+			{ // 배틀 기록용: 이 줄이 무슨 일인지 (누구·기술) — 이 줄을 처리하는 동안 기록에 들어가는 글에 붙음
+				const id0 = p.args[1] || '', isMon = /^p[1-4][a-d]?: /.test(id0), mon0 = isMon ? activeMon(id0) : null;
+				curMetaRef.current = { c: p.cmd, ...(isMon ? { foe: !id0.startsWith('p1'), sp: mon0?.species, nick: mon0?.nick || id0.slice(id0.indexOf(': ') + 2) } : {}), ...(p.cmd === 'move' ? { mv: toID(p.args[2]) } : {}), ...(p.kw.from ? { from: String(p.kw.from) } : {}) }; }
 			let prev: { ident: string; fainted: boolean } | null = null;
 			if (p.cmd === 'switch' || p.cmd === 'drag') {
 				const side = sceneRef.current[p.args[1].slice(0, 2) as 'p1' | 'p2'];
@@ -1028,6 +1034,7 @@ function typeTint(type: string) {
 			flushHp();
 			if (!msgs.length && delay) await wait(Math.min(delay, SPEED_MS[settings.speed]));
 		}
+		curMetaRef.current = undefined;
 		const s = sessionRef.current!;
 		if (s.ended) {
 			setPhase('ended');
@@ -1054,11 +1061,12 @@ function typeTint(type: string) {
 		pushLog(m);
 	}
 	function pushLog(m: string) {
+		logMetaRef.current[logRef.current.length] = curMetaRef.current;
 		logRef.current = [...logRef.current, m];
 		setLog(logRef.current);
 	}
 	/** 들고 있던 HP 증감 줄을 기록에 넣음 (그 줄의 메시지가 먼저 들어간 뒤에 부름) */
-	function flushHp() { const l = hpNoteRef.current; if (!l.length) return; hpNoteRef.current = []; logRef.current = [...logRef.current, ...l]; setLog(logRef.current); }
+	function flushHp() { const l = hpNoteRef.current; if (!l.length) return; hpNoteRef.current = []; for (let k = 0; k < l.length; k++) logMetaRef.current[logRef.current.length + k] = curMetaRef.current; logRef.current = [...logRef.current, ...l]; setLog(logRef.current); }
 
 	const replayIdx = useRef(0);
 	/** 리플레이: 기록된 내 선택을 순서대로 자동 입력 */
@@ -2126,9 +2134,8 @@ function typeTint(type: string) {
 		{fieldOpen && <FieldModal session={sessionRef.current!} scene={sceneRef.current} onClose={() => setFieldOpen(false)} />}
 		{showLog && <Modal title="배틀 기록" onClose={() => setShowLog(false)}>
 			<button class="btn small" onClick={() => { navigator.clipboard?.writeText(log.join('\n')).then(() => toast('배틀 기록을 복사했습니다'), () => toast('복사하지 못했습니다')); }}>기록 복사</button>
-			{/* 최근 턴이 위로 (턴 안의 순서는 그대로) */}
-			<div class="log">{(() => { const blocks: string[][] = []; for (const l of log) { if (l.startsWith('──') || !blocks.length) blocks.push([]); blocks[blocks.length - 1].push(l); } return blocks.reverse().flat(); })()
-				.map((l, i) => <div key={i} class={l.startsWith('──') ? 'log-turn' : ''}>{l}</div>)}</div>
+			{/* 최근 턴이 위로 (턴 안의 순서는 그대로) — 묶어서 그림: battle-log.tsx */}
+			<BattleLog log={log} meta={logMetaRef.current} />
 		</Modal>}
 		{sheet && (() => {
 			const d = liveOf(sheet.idx);

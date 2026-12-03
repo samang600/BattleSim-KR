@@ -45,7 +45,7 @@
 |---|---|
 | `src/main.tsx` | 라우팅·타이틀·설정 화면 |
 | `src/modes.tsx` | 배틀타워·팩토리·네임드·PWT·랭크·프리 배틀 흐름, 난이도(`opts.diff`), 다음 상대 저장(`state.next`), `BgmRow` |
-| `src/ui/battle.tsx` | 배틀 화면·연출·리플레이 재생 |
+| `src/ui/battle.tsx` `src/ui/battle-log.tsx` | 배틀 화면·연출·리플레이 재생 / 배틀 기록 창(글자 줄 `log` + 줄마다 곁들인 `LogMeta` 로 턴·기술 칸·HP 바로 묶어 그림) |
 | `src/ui/teambuilder.tsx` `src/ui/screens.tsx` `src/ui/core.tsx` | 팀 편집·공용 화면·공용 컴포넌트 |
 | `src/ai.ts` | AI (aiVer 3: 필드 평가 + 플레이어 습관 예측. 상대 선택을 미리 보는 기능은 사용자가 불합리하다고 해서 뺐음) |
 | `src/sets.ts` | 무작위 세트·메가 맞춤(`fitSetToMega`)·볼 컨셉·노력치 표시 |
