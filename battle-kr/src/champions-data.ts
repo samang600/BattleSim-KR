@@ -28,7 +28,7 @@ export const TIERS = [
 export const START_ITEMS = ['leftovers', 'choicescarf', 'focussash', 'focusband', 'kingsrock', 'quickclaw', 'whiteherb', 'brightpowder', 'lumberry', 'sitrusberry'];
 /** 상점 진열: [묶음 이름, 값 종류, 도구 id …] */
 export const SHOP: [string, keyof typeof PRICE, string[]][] = [
-	['도구', 'item', ['lifeorb', 'rockyhelmet', 'expertbelt', 'airballoon', 'lightclay', 'mentalherb', 'redcard', 'scopelens', 'normalgem', 'ironball', 'lightball', 'choiceband', 'choicespecs', 'assaultvest', 'eviolite', 'heavydutyboots', 'weaknesspolicy', 'safetygoggles', 'blacksludge', 'flameorb', 'toxicorb', 'powerherb', 'ejectbutton',
+	['도구', 'item', ['lifeorb', 'rockyhelmet', 'expertbelt', 'airballoon', 'lightclay', 'heatrock', 'damprock', 'smoothrock', 'icyrock', 'terrainextender', 'mentalherb', 'redcard', 'scopelens', 'normalgem', 'ironball', 'lightball', 'choiceband', 'choicespecs', 'assaultvest', 'eviolite', 'heavydutyboots', 'weaknesspolicy', 'safetygoggles', 'blacksludge', 'flameorb', 'toxicorb', 'powerherb', 'ejectbutton',
 		'widelens', 'muscleband', 'wiseglasses', 'shellbell', 'bigroot', 'clearamulet', 'covertcloak', 'loadeddice', 'throatspray', 'protectivepads', 'mirrorherb', 'boosterenergy',
 		'charcoal', 'mysticwater', 'miracleseed', 'magnet', 'nevermeltice', 'blackbelt', 'poisonbarb', 'softsand', 'sharpbeak', 'twistedspoon', 'silverpowder', 'hardstone', 'spelltag', 'dragonfang', 'blackglasses', 'metalcoat', 'silkscarf', 'fairyfeather']],
 	['열매', 'berry', ['occaberry', 'passhoberry', 'wacanberry', 'rindoberry', 'yacheberry', 'chopleberry', 'kebiaberry', 'shucaberry', 'cobaberry', 'payapaberry', 'tangaberry', 'chartiberry', 'kasibberry', 'habanberry', 'colburberry', 'babiriberry', 'roseliberry', 'chilanberry',
