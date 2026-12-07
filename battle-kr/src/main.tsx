@@ -22,7 +22,7 @@ import { TrainerBook, SymbolIcon } from './ui/book';
 import { WhatsNew, pendingChanges } from './ui/whats-new';
 import { APP_VERSION } from './changelog';
 import { exportBackup, inspectBackup, importBackup, PREFIX as STORE_PREFIX } from './store';
-import { loadRecords, loadSettings, saveSettings, load, remove, loadReplays, deleteReplay, type Settings, type SavedReplay } from './store';
+import { loadRecords, loadSettings, saveSettings, load, save, remove, loadReplays, deleteReplay, type Settings, type SavedReplay } from './store';
 import { GIMMICK_KINDS, GIMMICK_MODES, POOLS, LEGEND_MODES, ruleById, ruleId, gimmickId, toggleGimmick, parseGimmick, applyRuleData, poolSub, type LegendMode } from './rules';
 import { packStatus, refreshPack, onPackProgress, startPackDownload, deletePack, hasNative, fmtBytes, BUNDLED, aniInstalled, startAniDownload, type PackProgress } from './offline';
 import { CUPS, NAMED } from './trainers';
@@ -636,6 +636,7 @@ function App() {
 	useEffect(() => { bindView(setModeView); applyTheme(loadSettings()); }, []);
 	// 웹: 새 버전으로 처음 열면 업데이트 소식 (메인 화면에 처음 왔을 때 한 번)
 	const [news, setNews] = useState(false);
+	const [addrNote, setAddrNote] = useState(addrNoticePending);
 	// 앱: 화면 자동 업데이트로 새 버전이 적용된 경우에도 (APK 를 새로 깔았을 때는 안 띄움)
 	useEffect(() => { if (route === 'home' && (!(window as any).BattleSimNative || otaSource() === 'ota') && pendingChanges()) setNews(true); }, [route === 'home']);
 	// 내 포켓몬 그림을 다 읽었거나 바뀌면 다시 그림
@@ -705,7 +706,7 @@ function App() {
 		};
 	});
 
-	if (route === 'title') return <TitleScreen onStart={mode => { unlockAudio(); playMusic('lobby'); sfx('select'); if (mode && mode !== 'sim') void go('big:' + mode); else setRoute('home'); }} />;
+	if (route === 'title') return <><TitleScreen onStart={mode => { unlockAudio(); playMusic('lobby'); sfx('select'); if (mode && mode !== 'sim') void go('big:' + mode); else setRoute('home'); }} />{addrNote && <AddrNotice onClose={() => setAddrNote(false)} />}</>;
 	if (route === 'mode') return modeView || <div class="loading">불러오는 중…</div>;
 	if (route === 'teams') {
 		if (editTeam) return <TeamEditor team={editTeam} onBack={() => setEditTeam(null)} />;
@@ -717,6 +718,23 @@ function App() {
 	if (route === 'shop') return <ShopScreen onBack={() => setRoute('home')} />;
 	if (route === 'settings') return <SettingsScreen onBack={() => setRoute('home')} />;
 	return <>{<Home go={go} />}{news && <WhatsNew onClose={() => setNews(false)} />}</>;
+}
+/** 공지 (웹에서 한 번): 새 주소 안내 — 저장 `notice-addr` */
+const NEW_ADDR = 'battlesim.pages.dev', OLD_ADDR = 'samang600.github.io/BattleSim-KR';
+const addrNoticePending = () => !document.documentElement.classList.contains('native') && /^https?:$/.test(location.protocol) && !load<number>('notice-addr', 0);
+function AddrNotice({ onClose }: { onClose: () => void }) {
+	const close = () => { save('notice-addr', 1); onClose(); };
+	const here = location.host.includes('pages.dev');
+	return <Modal title="공지" onClose={close}>
+		<div class="an">
+			<p class="an-h">새 주소가 생겼어요</p>
+			<a class="an-url" href={'https://' + NEW_ADDR + '/'}>{NEW_ADDR}</a>
+			<p>기존 주소({OLD_ADDR})로도 지금처럼 접속할 수 있습니다.</p>
+			<p class="an-sub">저장 데이터는 주소마다 따로 보관돼요. {here ? '기존 주소에서 하던 데이터' : '다른 주소로 옮길 때'}는 설정의 백업·복원이나 클라우드 저장으로 옮길 수 있습니다.</p>
+		</div>
+		<button class="btn small an-copy" onClick={() => { navigator.clipboard?.writeText('https://' + NEW_ADDR + '/').then(() => toast('주소를 복사했습니다'), () => toast('복사하지 못했습니다')); }}>주소 복사</button>
+		<button class="btn primary big wn-ok" onClick={close}>확인</button>
+	</Modal>;
 }
 
 /** 창틀·배경 설정 적용 (CSS 변수) */
