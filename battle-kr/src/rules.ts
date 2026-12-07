@@ -7,7 +7,8 @@
  */
 import { RAW, toID, setDataSpec, learnset, speciesData, GEN } from './data';
 
-export type GimmickKind = 'mega' | 'zmove' | 'dynamax' | 'tera' | 'ultra';
+/** gmax = 「거다이맥스만」: 고르는 칸에서만 쓰는 이름 — 규칙의 kinds 에는 dynamax 로 들어가고 gmaxOnly 가 켜짐 */
+export type GimmickKind = 'mega' | 'zmove' | 'dynamax' | 'tera' | 'ultra' | 'gmax';
 /** 초전설·환상: 금지 · 팀에 1마리까지 · 2마리까지 · 제한 없음 (준전설은 no/yes 만 씀) */
 export type LegendMode = 'no' | '1' | '2' | 'yes';
 export interface BattleRule {
@@ -15,7 +16,7 @@ export interface BattleRule {
 	gimmick: string; pool: string; restricted: LegendMode; mythical: LegendMode;
 	/** 준전설(패러독스·울트라비스트 포함): 초전설·환상처럼 포켓몬 풀과 상관없이 따로 정함 (기본: 챔피언스 풀은 불가, 그 밖은 가능) */
 	sub: LegendMode;
-	kinds: GimmickKind[]; oneKind: boolean;
+	kinds: GimmickKind[]; oneKind: boolean; /** 거다이맥스만: 거다이맥스할 수 있는 포켓몬만 다이맥스(전부 거다이맥스로) */ gmaxOnly?: boolean;
 	/** 세대 상한(도감 번호) / 레전즈 Z-A 추가 메가 제외 / 게임 등장 표시(dex.json av) / 허용 메가 모습 / 준전설 제외 */
 	maxNum?: number; noFuture?: boolean; avail?: string; megaOnly?: Set<string>; noSub?: boolean;
 	/** 데이터 사양: 세대('' 최신) · 배틀 엔진 모드 · 기술 목록 방식 · 도구 등장 글자 */
@@ -43,7 +44,7 @@ const megaIds = (list: string[]) => new Set(list.map(n => {
 export interface Choice { id: string; name: string; desc: string }
 /** 1) 기믹: 종류(복수 선택)와 둘 이상일 때 쓰는 방식 */
 export const GIMMICK_KINDS: { k: GimmickKind; c: string; name: string }[] = [
-	{ k: 'mega', c: 'm', name: '메가진화' }, { k: 'zmove', c: 'z', name: 'Z기술' }, { k: 'dynamax', c: 'd', name: '다이맥스' }, { k: 'tera', c: 't', name: '테라스탈' }];
+	{ k: 'mega', c: 'm', name: '메가진화' }, { k: 'zmove', c: 'z', name: 'Z기술' }, { k: 'dynamax', c: 'd', name: '다이맥스' }, { k: 'gmax', c: 'g', name: '거다이맥스만' }, { k: 'tera', c: 't', name: '테라스탈' }];
 export type GimmickMode = 'one' | 'each' | 'stack';
 export const GIMMICK_MODES: (Choice & { id: GimmickMode })[] = [
 	{ id: 'one', name: '한 배틀에 하나', desc: '고른 기믹 중 한 배틀에 한 종류만' },
@@ -54,8 +55,16 @@ export const GIMMICK_MODES: (Choice & { id: GimmickMode })[] = [
 export function parseGimmick(g: string): { kinds: GimmickKind[]; mode: GimmickMode } | null {
 	const OLD: { [k: string]: string } = { one: 'mzdt_one', each: 'mzdt_each', stack: 'mzdt_stack', tera: 't_one', dynamax: 'd_one', megaz: 'mz_each', zmove: 'z_one', mega: 'm_one', none: '_one' };
 	const [letters, mode] = (OLD[g] || g).split('_');
-	if (!['one', 'each', 'stack'].includes(mode) || /[^mzdt]/.test(letters)) return null;
-	return { kinds: GIMMICK_KINDS.filter(x => letters.includes(x.c)).map(x => x.k), mode: mode as GimmickMode };
+	if (!['one', 'each', 'stack'].includes(mode) || /[^mzdgt]/.test(letters)) return null;
+	// 다이맥스와 거다이맥스만은 함께 고를 수 없음: 둘 다 적혀 있으면 다이맥스(제한 없는 쪽)
+	const L = letters.includes('d') ? letters.replace(/g/g, '') : letters;
+	return { kinds: GIMMICK_KINDS.filter(x => L.includes(x.c)).map(x => x.k), mode: mode as GimmickMode };
+}
+/** 기믹 칸에서 하나를 켜거나 끔 (다이맥스 ↔ 거다이맥스만 은 서로 바뀜) */
+export function toggleGimmick(kinds: GimmickKind[], k: GimmickKind): GimmickKind[] {
+	if (kinds.includes(k)) return kinds.filter(x => x !== k);
+	const other = k === 'gmax' ? 'dynamax' : k === 'dynamax' ? 'gmax' : null;
+	return [...kinds.filter(x => x !== other), k];
 }
 export function gimmickId(kinds: GimmickKind[], mode: GimmickMode) { return GIMMICK_KINDS.filter(x => kinds.includes(x.k)).map(x => x.c).join('') + '_' + mode; }
 /** 2) 포켓몬 풀 (게임·레귤레이션) — gimmick: 고를 때 맞춰 주는 그 게임의 기믹 */
@@ -130,7 +139,7 @@ export function ruleById(idIn: string): BattleRule {
 		id, gimmick: g, pool: p, restricted, mythical, sub,
 		name: `${pool.name} · ${gName}`,
 		desc: `${pool.desc}. 기믹: ${!names.length ? '없음' : modeOn ? `${names.join('·')} — ${GIMMICK_MODES.find(x => x.id === gim.mode)!.desc}` : `${names[0]}만`}. ${legTxt}.`,
-		kinds: gim.kinds, oneKind: !modeOn || gim.mode === 'one', stack: modeOn && gim.mode === 'stack',
+		kinds: gim.kinds.map(k => k === 'gmax' ? 'dynamax' : k), gmaxOnly: gim.kinds.includes('gmax'), oneKind: !modeOn || gim.mode === 'one', stack: modeOn && gim.mode === 'stack',
 		maxNum: pool.maxNum, noFuture: pool.noFuture, avail: pool.avail, megaOnly: pool.megaOnly, noSub: pool.noSub || sub === 'no',
 		era: pool.era, mod: pool.mod, lsMode: pool.lsMode, itemAv: pool.itemAv, md: pool.md, extra: pool.extra,
 		legendTeams: restricted !== 'no' || mythical !== 'no',

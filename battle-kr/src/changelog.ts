@@ -6,6 +6,9 @@ declare const __APP_VERSION__: string;
 export const APP_VERSION: string = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0';
 
 export const CHANGELOG: Change[] = [
+	{ ver: '2.91.0', date: '2026-12-07', title: '거다이맥스만 규칙', items: [
+		['new', '배틀 규칙의 기믹에 「거다이맥스만」이 생겼어요. 거다이맥스할 수 있는 포켓몬만 다이맥스할 수 있습니다. (설정 › 배틀 규칙)'],
+	] },
 	{ ver: '2.90.0', date: '2026-12-03', title: '배틀 기록 새 단장', items: [
 		['up', '배틀 기록이 보기 쉬워졌어요: 기술마다 한 칸으로 묶이고, HP 변화는 바와 숫자로, 상성·급소는 딱지로 보여 줍니다.'],
 		['fix', '기술 이름을 9세대 기준으로: 깨트리기, 탐내기.'],

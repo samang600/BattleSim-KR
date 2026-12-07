@@ -69,6 +69,8 @@ export class Session {
 		for (const sd of [cfg.p1, cfg.p2]) for (const st of (sd?.team || []) as any[]) if (Array.isArray(st.moves)) st.moves = [...new Set(st.moves.map((m: string) => { const id = toID(m), n = snowMove(id, this.rule.era); return n === id ? m : n; }))];
 		// 레전드플레이트는 무제한 규칙에서만 (치트 배틀은 규칙과 관계없이): 다른 규칙에서는 뺌
 		if (this.rule.era !== 'max' && !cfg.cheat) for (const sd of [cfg.p1, cfg.p2]) for (const st of (sd?.team || []) as any[]) if (toID(st.item || '') === 'legendplate') st.item = '';
+		// 「거다이맥스만」 규칙: 거다이맥스할 수 있는 포켓몬은 모두 거다이맥스로 (그 밖의 포켓몬은 다이맥스하지 못함 — applyGimmickRule)
+		if (this.rule.gmaxOnly) for (const sd of [cfg.p1, cfg.p2]) for (const st of (sd?.team || []) as any[]) st.gigantamax = !!(speciesData(toID(st.species), 9) as any)?.gx;
 		// 메테노: 「유성의 모습」으로 저장된 세트도 엔진에는 메테노로 넘김 — 리밋실드는 원래 모습(코어)으로 돌아가므로, 유성의 모습 그대로면 껍질이 벗겨지지 않음
 		for (const sd of [cfg.p1, cfg.p2]) for (const st of (sd?.team || []) as any[]) if (toID(st.species) === 'miniormeteor') { st.species = 'Minior'; if (toID(st.name) === 'miniormeteor' || /유성의 모습/.test(st.name || '')) st.name = '메테노'; }
 		// 도구로 모습이 정해지는 포켓몬(아르세우스+플레이트, 실버디+메모리, 기라티나+큰백금옥, 오거폰+가면 등)은 지닌 도구에 맞는 모습으로.
@@ -375,7 +377,9 @@ export function filterGimmicks(req: any, rule: BattleRule, usedArg: Set<GimmickK
 			p.canTerastallize = p.teraType; a.canTerastallize = p.teraType;
 		}
 		// 다이맥스
-		if (!allow('dynamax')) { delete a.canDynamax; if (!dmaxNow) delete a.maxMoves; }
+		// 「거다이맥스만」 규칙에서는 거다이맥스할 포켓몬만
+		const dOK = !rule.gmaxOnly || !!p?.gigantamax;
+		if (!allow('dynamax') || !dOK) { delete a.canDynamax; if (!dmaxNow) delete a.maxMoves; }
 		// 한 포켓몬은 기믹을 하나만: 이미 쓴 포켓몬(또는 다이맥스 중)은 다른 기믹 불가 (울트라버스트 뒤 Z기술만 예외)
 		// '무제한' 규칙(stack)은 겹쳐 쓰기 허용 — 단 메가진화·원시회귀·울트라버스트한 포켓몬의 테라스탈은 위에서 이미 막음
 		let blocked = false;
@@ -391,7 +395,7 @@ export function filterGimmicks(req: any, rule: BattleRule, usedArg: Set<GimmickK
 			}
 		}
 		// 쇼다운이 막아 둔 다이맥스(메가스톤·Z크리스탈 외 도구 소지 등)를 규칙상 되면 열어 줌
-		if (!blocked && allow('dynamax') && p && !a.canDynamax && !p.volatiles['dynamax'] && simSide.canDynamaxNow?.() && !p.species.isMega && !p.species.isPrimal &&
+		if (!blocked && allow('dynamax') && dOK && p && !a.canDynamax && !p.volatiles['dynamax'] && simSide.canDynamaxNow?.() && !p.species.isMega && !p.species.isPrimal &&
 			p.species.forme !== 'Ultra' && !p.species.cannotDynamax && !p.getItem().zMove) {
 			const mm = p.getDynamaxRequest(true);
 			if (mm) { a.canDynamax = true; a.maxMoves = mm; extra[i] = mm; }

@@ -23,7 +23,7 @@ import { WhatsNew, pendingChanges } from './ui/whats-new';
 import { APP_VERSION } from './changelog';
 import { exportBackup, inspectBackup, importBackup, PREFIX as STORE_PREFIX } from './store';
 import { loadRecords, loadSettings, saveSettings, load, remove, loadReplays, deleteReplay, type Settings, type SavedReplay } from './store';
-import { GIMMICK_KINDS, GIMMICK_MODES, POOLS, LEGEND_MODES, ruleById, ruleId, gimmickId, parseGimmick, applyRuleData, poolSub, type LegendMode } from './rules';
+import { GIMMICK_KINDS, GIMMICK_MODES, POOLS, LEGEND_MODES, ruleById, ruleId, gimmickId, toggleGimmick, parseGimmick, applyRuleData, poolSub, type LegendMode } from './rules';
 import { packStatus, refreshPack, onPackProgress, startPackDownload, deletePack, hasNative, fmtBytes, BUNDLED, aniInstalled, startAniDownload, type PackProgress } from './offline';
 import { CUPS, NAMED } from './trainers';
 import { unlockAudio, playMusic, stopMusic, sfx, setMusicVolume, setSfxVolume, setMoveSfxVolume } from './sound';
@@ -522,7 +522,7 @@ function RuleRows({ s, up }: { s: Settings; up: (p: Partial<Settings>) => void }
 		applyRuleData(ruleById(id));
 		up({ battleRule: id });
 	};
-	const toggle = (k: typeof gim.kinds[number]) => set({ gimmick: gimmickId(gim.kinds.includes(k) ? gim.kinds.filter(x => x !== k) : [...gim.kinds, k], gim.mode) });
+	const toggle = (k: typeof gim.kinds[number]) => set({ gimmick: gimmickId(toggleGimmick(gim.kinds, k), gim.mode) });
 	const legRow = (label: string, v: LegendMode, key: 'restricted' | 'mythical' | 'sub') => <div class="set-row rule-row"><span>{label}</span><div class="seg">
 		{[['no', '불가'], ['yes', '가능']].map(([id, name]) => <button class={v === id ? 'on' : ''} onClick={() => set({ [key]: id as LegendMode })}>{name}</button>)}</div></div>;
 	/** 초전설·환상: ◀ 금지 · 1마리까지 · 2마리까지 · 제한 없음 ▶ 을 화살표로 넘김 */
