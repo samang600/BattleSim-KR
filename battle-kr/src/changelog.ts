@@ -6,6 +6,9 @@ declare const __APP_VERSION__: string;
 export const APP_VERSION: string = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0';
 
 export const CHANGELOG: Change[] = [
+	{ ver: '2.93.1', date: '2026-12-08', title: '개굴닌자(유대변화) M-D 사양', items: [
+		['up', '개굴닌자(유대변화): 상대를 쓰러뜨리면 능력이 오르고, 개굴닌자나이트로 메가진화도 할 수 있어요. 지우개굴닌자로 변하던 예전 방식은 특성 「유대변화(구)」로 고를 수 있습니다.'],
+	] },
 	{ ver: '2.93.0', date: '2026-12-08', title: '캐롤 음악', items: [
 		['new', '배틀 음악에 캐롤 네 곡이 생겼어요: 징글벨 · 위 위시 유 · 덱 더 홀스 어레인지와 새로 쓴 「눈 내리는 결전」. 승부 전 화면의 음악 고르기에서 「캐롤 · …」을 골라 보세요.'],
 	] },

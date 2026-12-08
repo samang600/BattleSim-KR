@@ -12173,7 +12173,7 @@ export const Pokedex: import('../sim/dex-species').SpeciesDataTable = {
 		types: ["Water", "Dark"],
 		gender: "M",
 		baseStats: { hp: 72, atk: 95, def: 67, spa: 103, spd: 71, spe: 122 },
-		abilities: { 0: "Battle Bond" },
+		abilities: { 0: "Battle Bond", 1: "Battle Bond (Old)" },
 		heightm: 1.5,
 		weightkg: 40,
 		color: "Blue",

@@ -159,13 +159,21 @@ export const AbilitiesText: { [id: IDEntry]: AbilityText } = {
 	},
 	battlebond: {
 		name: "유대변화",
-		// Official flavor text: "상대를 쓰러뜨리면 트레이너와의 유대감이 깊어져서 지우개굴닌자로 변한다. 물수리검이 강해진다."
+		// Official flavor text: "상대를 쓰러뜨리면 트레이너와의 유대감이 깊어져서 공격과 특수공격과 스피드가 올라간다."
 		desc: null, // NEEDS TRANSLATION
 		shortDesc: null, // NEEDS TRANSLATION
 		gen8: {
 			desc: null, // NEEDS TRANSLATION
 			shortDesc: null, // NEEDS TRANSLATION
 		},
+		activate: "  {POKEMON:directional}부터 유대의 힘이 넘쳐흐른다!",
+		transform: "{POKEMON:topic} 지우개굴닌자로 변했다!",
+	},
+	battlebondold: {
+		name: "유대변화(구)",
+		// Official flavor text: "상대를 쓰러뜨리면 트레이너와의 유대감이 깊어져서 지우개굴닌자로 변한다. 물수리검이 강해진다."
+		desc: "상대를 쓰러뜨리면 트레이너와의 유대감이 깊어져서 지우개굴닌자로 변한다. 물수리검이 위력 20으로 항상 3번 맞는다. (7·8세대의 유대변화)",
+		shortDesc: "상대를 쓰러뜨리면 지우개굴닌자로 변한다. 물수리검이 강해진다.",
 		activate: "  {POKEMON:directional}부터 유대의 힘이 넘쳐흐른다!",
 		transform: "{POKEMON:topic} 지우개굴닌자로 변했다!",
 	},

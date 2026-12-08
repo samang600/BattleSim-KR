@@ -381,6 +381,27 @@ export const Abilities: import('../sim/dex-abilities').AbilityDataTable = {
 		rating: 3.5,
 		num: 210,
 	},
+	// battle-kr: 예전(7·8세대) 유대변화 — 상대를 쓰러뜨리면 지우개굴닌자(유대변화)로 모습이 바뀜. 9세대·챔피언스의 유대변화(능력 상승)와 따로 고를 수 있게 둠
+	battlebondold: {
+		onSourceAfterFaint(length, target, source, effect) {
+			if (source.bondTriggered) return;
+			if (effect?.effectType !== 'Move') return;
+			if (source.species.id === 'greninjabond' && source.hp && !source.transformed && source.side.foePokemonLeft()) {
+				this.add('-activate', source, 'ability: Battle Bond (Old)');
+				source.formeChange('Greninja-Ash', this.effect, true);
+				source.formeRegression = true;
+				source.bondTriggered = true;
+			}
+		},
+		onModifyMovePriority: -1,
+		onModifyMove(move, attacker) {
+			if (move.id === 'watershuriken' && attacker.species.name === 'Greninja-Ash' && !attacker.transformed) move.multihit = 3;
+		},
+		flags: { failroleplay: 1, noreceiver: 1, noentrain: 1, notrace: 1, failskillswap: 1, cantsuppress: 1 },
+		name: "Battle Bond (Old)",
+		rating: 4,
+		num: 210,
+	},
 	beadsofruin: {
 		onStart(pokemon) {
 			if (this.suppressingAbility(pokemon)) return;

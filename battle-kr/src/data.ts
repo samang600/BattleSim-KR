@@ -441,7 +441,7 @@ export function megaStonesFor(speciesId: string): string[] {
 	return Object.entries(D.items).filter(([, it]) => it.mega && it.megaFrom?.includes(en)).map(([id]) => id);
 }
 /** 이 메가스톤으로 메가진화할 수 있는 포켓몬인가: 그 포켓몬 자신, 또는 성별·모양만 다른 폼(원래 모습 기준).
- *  리전폼(가라르 야도란·알로라 라이츄)과 지우개굴닌자는 원래 모습의 메가스톤으로 메가진화 못 함 */
+ *  리전폼(가라르 야도란·알로라 라이츄)은 원래 모습의 메가스톤으로 메가진화 못 함. 개굴닌자(유대변화)는 개굴닌자나이트의 대상에 따로 들어 있어 메가진화함(챔피언스 M-D) */
 export function megaStoneFits(itemId: string, speciesId: string): boolean {
 	const it = D.items[toID(itemId)], sp = D.species[toID(speciesId)];
 	if (!it?.mega || !sp) return false;

@@ -158,6 +158,13 @@ export const AbilitiesText: { [id: IDEntry]: AbilityText } = {
 		activate: "  {POKEMON} became fully charged due to its bond with its Trainer!",
 		transform: "{POKEMON} became Ash-Greninja!",
 	},
+	battlebondold: {
+		name: "Battle Bond (Old)",
+		desc: "If this Pokemon is a Greninja, it transforms into Ash-Greninja if it attacks and knocks out another Pokemon. If this Pokemon is an Ash-Greninja, its Water Shuriken has 20 power and always hits three times.",
+		shortDesc: "After KOing a Pokemon: becomes Ash-Greninja, Water Shuriken: 20 power, hits 3x.",
+		activate: "  {POKEMON} became fully charged due to its bond with its Trainer!",
+		transform: "{POKEMON} became Ash-Greninja!",
+	},
 	beadsofruin: {
 		name: "Beads of Ruin",
 		shortDesc: "Active Pokemon without this Ability have their Special Defense multiplied by 0.75.",
