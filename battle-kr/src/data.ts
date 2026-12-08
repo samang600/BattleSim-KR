@@ -326,7 +326,7 @@ export function bst(id: string, gen: Gen) {
 export function spriteId(id: string): string {
 	const s = D.species[toID(id)];
 	// 커스텀 포켓몬: 직접 넣은 그림이 있으면 제 id, 없으면 기준 포켓몬의 그림
-	if ((s as any)?.fk) return getUserSprite(toID(id)) ? toID(id) : spriteId((s as any).look);
+	if ((s as any)?.fk) return getUserSprite(toID(id)) || getUserSprite(toID(id) + '-back') ? toID(id) : spriteId((s as any).look);
 	if (!s) {
 		// 거다이맥스 모습: 'charizardgmax' → 'charizard-gmax'
 		const g = /^(.*)gmax$/.exec(toID(id));

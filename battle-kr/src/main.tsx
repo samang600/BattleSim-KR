@@ -11,6 +11,8 @@ import { runScenario } from './scenario';
 import { loadTeams as loadTeamsHome, updateRecords } from './store';
 import { runChampions } from './champions';
 import { syncFakemon } from './fakemon';
+import { syncCAbilities } from './custom-ability';
+import { syncCMoves } from './custom-move';
 import { runCustomTrainers } from './custom-trainers';
 import { replaySession } from './online';
 import { cloudInfo, cloudUpload, cloudFetch, cloudApply, fmtCode, cleanCode, DEVICE_ONLY, cloudAutoInit, cloudAutoSave, setCloudAuto } from './cloud';
@@ -802,6 +804,8 @@ onBattleEnd(() => { setTimeout(() => void cloudAutoSave(), 4000); });
 // 연승이 걸린 배틀을 끝내지 않고 닫았으면 패배로 처리하고 알림
 const liveNote = settleLive();
 syncFakemon();   // 커스텀 포켓몬을 앱 데이터·엔진 도감에
+syncCAbilities();   // 커스텀 특성도
+syncCMoves();   // 커스텀 기술도
 render(<App />, document.getElementById('app')!);
 if (liveNote) setTimeout(() => toast(liveNote), 1500);
 

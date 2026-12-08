@@ -6,6 +6,10 @@ declare const __APP_VERSION__: string;
 export const APP_VERSION: string = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0';
 
 export const CHANGELOG: Change[] = [
+	{ ver: '2.92.0', date: '2026-12-08', title: '커스텀 특성 · 커스텀 기술', items: [
+		['new', '치트 팀에서 「커스텀 특성」과 「커스텀 기술」을 만들 수 있어요. 특성은 「언제 → 무엇을」을 조합하고, 기술은 수치와 추가 효과를 정합니다.'],
+		['up', '커스텀 포켓몬: 메가진화 모습도 빌릴 수 있고, 그림을 앞모습·뒷모습 따로 넣을 수 있어요. 치트 배틀에서는 전용 도구 없이도 오리진폼·검왕 등이 그 모습으로 나옵니다.'],
+	] },
 	{ ver: '2.91.0', date: '2026-12-07', title: '거다이맥스만 규칙', items: [
 		['new', '배틀 규칙의 기믹에 「거다이맥스만」이 생겼어요. 거다이맥스할 수 있는 포켓몬만 다이맥스할 수 있습니다. (설정 › 배틀 규칙)'],
 	] },

@@ -2,7 +2,7 @@
 import { h } from 'preact';
 import { useMemo, useState, useRef, useLayoutEffect } from 'preact/hooks';
 import { allSpecies, allItems, allNatures, learnset, moveData, speciesData, toID, abilityKo, abilityDesc, itemKo, itemDesc,
-	natureKo, STAT_KO, STAT_SHORT, STATS, RAW, speciesKo, nickKo, isNick, HP_TYPES, hpBase, ALL_TYPES, typeKo, fixedTera, megaStonesFor, allBalls, type Gen, type StatID } from '../data';
+	natureKo, moveKo, STAT_KO, STAT_SHORT, STATS, RAW, speciesKo, nickKo, isNick, HP_TYPES, hpBase, ALL_TYPES, typeKo, fixedTera, megaStonesFor, allBalls, type Gen, type StatID } from '../data';
 import { typeEff } from './calc';
 import { randomSetFor, applySpread, randomTeam, normalizeSP, fillSP, cheatSP, spOf, spToEv, evToSp, SP_MAX, SP_TOTAL, evDisplay, fmtSP, evsFor510, type PSet } from '../sets';
 import { ruleById, teamRuleWarnings } from '../rules';
@@ -11,6 +11,8 @@ import { loadTeams, saveTeams, upsertTeam, deleteTeam, newId, load, save, type S
 import { Screen, Sprite, MiniSprite, TypeBadge, Modal, toast, confirmBox, ItemIcon, CatIcon, dragSort, moved } from './core';
 import { SetCard } from './screens';
 import { loadFakemon, saveFakemon, newFakemon, deleteFakemon, fakemonUses, isFakemon, FAKEMON_MAX, type Fakemon } from '../fakemon';
+import { loadCAbilities, saveCAbilities, newCAbility, newRule, autoDesc, whenText, whatText, effDef, EFFECTS, WHENS, FLAGS, EFFS, CATS, HPS, STATUSES, WEATHERS, TERRAINS, STATS as CSTATS, BATTLE_STATS, CAB_MAX, RULE_MAX, type CAbility, type CRule, type When } from '../custom-ability';
+import { loadCMoves, saveCMoves, newCMove, newMFx, mfxDef, mfxText, autoMoveDesc, tidyMove, MFX, TARGETS, MOVE_FLAGS, CMOVE_MAX, MFX_MAX, type CMove, type MFx } from '../custom-move';
 import { makeUserSprite, putUserSprites, removeUserSprite, getUserSprite } from '../user-sprites';
 
 // 초성 검색
@@ -242,7 +244,7 @@ export function TeamEditor({ team: initial, onBack }: { team: SavedTeam; onBack:
 	</Screen>;
 }
 
-function SpeciesPicker({ gen, exclude, onPick, onBack, cheat, title }: { gen: Gen; exclude: string[]; onPick: (id: string) => void; onBack: () => void; /** 치트 팀: 커스텀 포켓몬을 만들고 고를 수 있음 */ cheat?: boolean; title?: string }) {
+function SpeciesPicker({ gen, exclude, onPick, onBack, cheat, title, pickBo }: { gen: Gen; exclude: string[]; onPick: (id: string) => void; onBack: () => void; /** 치트 팀: 커스텀 포켓몬을 만들고 고를 수 있음 */ cheat?: boolean; title?: string; /** 메가진화 같은 배틀 중 모습도 고를 수 있음 (커스텀 포켓몬의 모습 빌리기) */ pickBo?: boolean }) {
 	const [q, setQ] = useState('');
 	const [fk, setFk] = useState<Fakemon | null>(null), [, bump] = useState(0);
 	if (fk) return <FakemonEditor f={fk} onBack={() => { setFk(null); bump(x => x + 1); }} />;
@@ -274,9 +276,9 @@ function SpeciesPicker({ gen, exclude, onPick, onBack, cheat, title }: { gen: Ge
 		<div class="type-filter"><button class={!type ? 'on' : ''} onClick={() => setType('')}>전체</button>
 			{ALL_TYPES.filter(t => t !== 'Stellar').map(t => <button class={type === t ? 'on' : ''} onClick={() => setType(type === t ? '' : t)}><TypeBadge type={t} small /></button>)}</div>
 		<div class="pick-list">
-			{shown.map(s => s && <button class={'pick-row' + (s.bo ? ' bo-only' : '')} disabled={!s.bo && exclude.includes(s.id)} onClick={() => s.bo ? setView(s.id) : onPick(s.id)}>
+			{shown.map(s => s && <button class={'pick-row' + (s.bo && !pickBo ? ' bo-only' : '')} disabled={!s.bo && exclude.includes(s.id)} onClick={() => s.bo && !pickBo ? setView(s.id) : onPick(s.id)}>
 				<MiniSprite species={s.id} gen={gen} size={40} />
-				<span class="pick-name">{s.n}<small class="muted"> #{s.num}</small>{s.bo && <i class="bo-tag">배틀 중 모습 · 보기만</i>}</span>
+				<span class="pick-name">{s.n}<small class="muted"> #{s.num}</small>{s.bo && <i class="bo-tag">{pickBo ? '배틀 중 모습' : '배틀 중 모습 · 보기만'}</i>}</span>
 				<span class="pick-types">{s.t.map(t => <TypeBadge type={t} small />)}</span>
 				<small class="muted bst">{sort === 'spe' ? `스피드 ${s.bs[5]}` : sort === 'atk' ? `공 ${s.bs[1]}/특 ${s.bs[3]}` : `합계 ${tot(s)}`}</small>
 			</button>)}
@@ -290,10 +292,10 @@ function FakemonEditor({ f: f0, onBack }: { f: Fakemon; onBack: () => void }) {
 	const [f, setF] = useState<Fakemon>(() => JSON.parse(JSON.stringify(f0)));
 	const [pick, setPick] = useState<'look' | 'ab' | null>(null), [, bump] = useState(0);
 	const up = (p: Partial<Fakemon>) => setF({ ...f, ...p });
-	const mine = getUserSprite(f.id);
+	const mineF = getUserSprite(f.id), mineB = getUserSprite(f.id + '-back'), mine = mineF || mineB;
 	const total = f.bs.reduce((a, b) => a + b, 0);
 	const look: any = RAW.species[f.look];
-	const cancel = async () => { if (isNew && mine) await removeUserSprite(f.id); onBack(); };
+	const cancel = async () => { if (isNew) { if (mineF) await removeUserSprite(f.id); if (mineB) await removeUserSprite(f.id + '-back'); } onBack(); };
 	const done = () => {
 		const n = f.n.trim().slice(0, 12);
 		if (!n) { toast('이름을 넣어 주세요'); return; }
@@ -304,22 +306,23 @@ function FakemonEditor({ f: f0, onBack }: { f: Fakemon; onBack: () => void }) {
 	const del = async () => {
 		const u = fakemonUses(f.id);
 		if (!(await confirmBox('커스텀 포켓몬 지우기', `${f.n}${u ? ` — 이 포켓몬을 쓰는 팀 ${u}개에서도 빠집니다.` : ''}\n정말 지울까요?`, '지운다', '그만두기'))) return;
-		await removeUserSprite(f.id); deleteFakemon(f.id); onBack();
+		await removeUserSprite(f.id); await removeUserSprite(f.id + '-back'); deleteFakemon(f.id); onBack();
 	};
-	const addImg = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.style.cssText = 'position:fixed;left:-9999px;opacity:0'; document.body.appendChild(inp);
-		inp.onchange = async () => { const file = inp.files?.[0]; inp.remove(); if (!file) return; try { await putUserSprites({ [f.id]: await makeUserSprite(file) }); bump(x => x + 1); } catch (e: any) { toast(e?.message || '그림을 읽지 못했습니다'); } };
+	/** 그림 넣기: 앞모습(key = id) · 뒷모습(key = id-back) */
+	const addImg = (back: boolean) => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.style.cssText = 'position:fixed;left:-9999px;opacity:0'; document.body.appendChild(inp);
+		inp.onchange = async () => { const file = inp.files?.[0]; inp.remove(); if (!file) return; try { await putUserSprites({ [f.id + (back ? '-back' : '')]: await makeUserSprite(file) }); bump(x => x + 1); } catch (e: any) { toast(e?.message || '그림을 읽지 못했습니다'); } };
 		inp.click(); };
+	const lookCell = (back: boolean) => { const own = back ? mineB : mineF, shown = own || (back ? mineF : null);
+		return <div class="mk-look"><div class="fk-pic">{shown ? <img src={shown.src} alt="" /> : <Sprite species={f.look} gen={9} size={96} anim={false} back={back} />}</div>
+			<b>{back ? '뒷모습' : '앞모습'}</b><small class="muted">{own ? '넣은 그림' : shown ? '앞모습 그림' : `${look?.n || ''}의 모습`}</small>
+			{own ? <button class="btn small" onClick={async () => { await removeUserSprite(f.id + (back ? '-back' : '')); bump(x => x + 1); }}>그림 빼기</button> : <button class="btn small" onClick={() => addImg(back)}>그림 넣기</button>}</div>; };
 	const tog = (t: string) => { const has = f.t.includes(t); up({ t: has ? (f.t.length > 1 ? f.t.filter(x => x !== t) : f.t) : f.t.length < 2 ? [...f.t, t] : [f.t[0], t] }); };
-	if (pick === 'look') return <SpeciesPicker gen={9} exclude={[]} title="모습을 빌릴 포켓몬" onBack={() => setPick(null)} onPick={id => { up({ look: id }); setPick(null); }} />;
+	if (pick === 'look') return <SpeciesPicker gen={9} exclude={[]} pickBo title="모습을 빌릴 포켓몬" onBack={() => setPick(null)} onPick={id => { up({ look: id }); setPick(null); }} />;
 	return <Screen top title={isNew ? '커스텀 포켓몬 만들기' : '커스텀 포켓몬'} onBack={cancel} right={!isNew ? <button class="btn small danger" onClick={del}>삭제</button> : undefined}>
-		<div class="fk-head">
-			<div class="fk-look"><div class="fk-pic">{mine ? <img src={mine.src} alt="" /> : <Sprite species={f.look} gen={9} size={96} anim={false} />}</div>
-				<small class="muted">{mine ? '넣은 그림' : `${look?.n || ''}의 모습`}</small></div>
-			<div class="fk-id">
-				<label class="field-label">이름<input value={f.n} maxLength={12} onInput={e => up({ n: (e.target as HTMLInputElement).value })} /></label>
-				<div class="fk-btns"><button class="btn small" onClick={() => setPick('look')}>모습 빌리기</button>
-					{mine ? <button class="btn small" onClick={async () => { await removeUserSprite(f.id); bump(x => x + 1); }}>그림 빼기</button> : <button class="btn small" onClick={addImg}>그림 넣기</button>}</div>
-			</div>
+		<div class="fk-head fk-head2">
+			<label class="field-label">이름<input value={f.n} maxLength={12} onInput={e => up({ n: (e.target as HTMLInputElement).value })} /></label>
+			<div class="mk-looks">{lookCell(false)}{lookCell(true)}</div>
+			<button class="btn fk-borrow" onClick={() => setPick('look')}>모습 빌리기 <small class="muted">메가진화·배틀 중 모습도 가능</small></button>
 		</div>
 		<h3 class="sec">타입 <small class="muted">두 개까지</small></h3>
 		<div class="type-filter fk-types">{ALL_TYPES.filter(t => t !== 'Stellar').map(t => <button class={f.t.includes(t) ? 'on' : ''} onClick={() => tog(t)}><TypeBadge type={t} small /></button>)}</div>
@@ -329,7 +332,7 @@ function FakemonEditor({ f: f0, onBack }: { f: Fakemon; onBack: () => void }) {
 			<input class="fk-num" type="number" min={1} max={255} value={f.bs[i]} onInput={e => { const bs = f.bs.slice(); bs[i] = Math.max(1, Math.min(255, parseInt((e.target as HTMLInputElement).value, 10) || 1)); up({ bs }); }} /></label>)}</div>
 		<h3 class="sec">기본 특성</h3>
 		<button class="pick-row" onClick={() => setPick('ab')}><span class="pick-name">{abilityKo(f.ab)}<small class="muted block">{abilityDesc(f.ab)}</small></span><span class="btn small">바꾸기</span></button>
-		<p class="muted small">기술은 팀에 넣은 뒤 포켓몬 편집에서 고릅니다(치트 팀은 모든 기술 가능). 울음소리·무게는 모습을 빌린 포켓몬을 따릅니다. 넣은 그림은 앞·뒤 모두에 쓰여요.</p>
+		<p class="muted small">기술은 팀에 넣은 뒤 포켓몬 편집에서 고릅니다(치트 팀은 모든 기술 가능). 울음소리·무게는 모습을 빌린 포켓몬을 따릅니다. 그림을 넣지 않은 쪽은 빌린 포켓몬의 모습이 나오고, 앞모습만 넣으면 뒷모습에도 같은 그림을 씁니다.</p>
 		<button class="btn big primary" onClick={done}>{isNew ? '만들기' : '저장'}</button>
 		{pick === 'ab' && <Modal title="기본 특성" onClose={() => setPick(null)}><AbilityPicker onPick={a => { up({ ab: a }); setPick(null); }} /></Modal>}
 	</Screen>;
@@ -522,12 +525,15 @@ type MoveSort = 'name' | 'power' | 'type' | 'acc' | 'pp';
 const ko = (a: string, b: string) => a.localeCompare(b, 'ko');
 /** 검색어와 가까운 이름을 먼저 (완전히 같음 → 앞부분이 같음 → 포함 → 나머지) */
 const qRank = (q: string, n: string) => { q = q.trim().replace(/\s/g, ''); n = n.replace(/\s/g, ''); return !q ? 0 : n === q ? 0 : n.startsWith(q) ? 1 : n.includes(q) ? 2 : 3; };
-function MovePicker({ gen, species, current, onPick, all }: { gen: Gen; species: string; current: string[]; onPick: (id: string) => void; all?: boolean }) {
+function MovePicker({ gen, species, current, onPick, all, pool }: { gen: Gen; species: string; current: string[]; onPick: (id: string) => void; all?: boolean; /** 모든 기존 기술만 (연출 빌리기) */ pool?: boolean }) {
 	const [q, setQ] = useState('');
 	const [sort, setSort] = useState<MoveSort>(() => (load<MoveSort>('moveSort', 'name')));
 	const [cat, setCat] = useState<'' | 'Physical' | 'Special' | 'Status'>('');
 	const [type, setType] = useState('');
-	const moves = useMemo(() => (all ? Object.keys(RAW.moves).filter(id => !(RAW.moves as any)[id].z && !(RAW.moves as any)[id].x) : learnset(species, gen)).map(id => moveData(id, gen)!).filter(Boolean), [species, gen, all]);
+	const [ed, setEd] = useState<CMove | null>(null), [ver, bump] = useState(0);
+	const moves = useMemo(() => (all || pool ? Object.keys(RAW.moves).filter(id => !(RAW.moves as any)[id].z && !(RAW.moves as any)[id].x && !(RAW.moves as any)[id].cu) : learnset(species, gen)).map(id => moveData(id, gen)!).filter(Boolean), [species, gen, all, ver]);
+	const mine = all ? loadCMoves() : [];
+	if (ed) return <CMoveEditor m={ed} gen={gen} onDone={() => { setEd(null); bump(x => x + 1); }} />;
 	const pow = (m: any) => m.category === 'Status' ? -1 : (m.basePower || 0);
 	const shown = moves.filter(m => matches(q, m.name, m.id) && (!cat || m.category === cat) && (!type || m.type === type)).sort((a, b) => qRank(q, a.name) - qRank(q, b.name) ||
 		sort === 'power' ? pow(b) - pow(a) || ko(a.name, b.name) :
@@ -537,6 +543,15 @@ function MovePicker({ gen, species, current, onPick, all }: { gen: Gen; species:
 	const types = ALL_TYPES.filter(t => moves.some(m => m.type === t));
 	const setS = (v: MoveSort) => { setSort(v); save('moveSort', v); };
 	return <>
+		{all && <div class="fk-box">
+			<h3 class="sec">🃏 커스텀 기술 <small class="muted">{mine.length}/{CMOVE_MAX}</small></h3>
+			{mine.map(c => { const m = moveData(c.id, gen); return m && <div class="fk-row"><button class="pick-row move" disabled={current.includes(c.id)} onClick={() => onPick(c.id)}>
+				<span class="pm-icons"><TypeBadge type={m.type} small /><CatIcon cat={m.category} /></span>
+				<span class="pick-name">{m.name}<small class="muted block">{m.desc}</small></span>
+				<span class="mv-stats"><span><i>위력</i>{m.category === 'Status' ? '—' : m.basePower || '—'}</span><span><i>명중</i>{m.accuracy || '—'}</span><span><i>PP</i>{m.pp}</span></span></button>
+				<button class="btn small" onClick={() => setEd(c)}>편집</button></div>; })}
+			<button class="btn fk-add" disabled={mine.length >= CMOVE_MAX} onClick={() => setEd(newCMove())}>＋ 커스텀 기술 만들기</button>
+		</div>}
 		<input class="search" placeholder="기술 검색" value={q} onInput={e => setQ((e.target as HTMLInputElement).value)} />
 		<div class="sort-bar"><span>정렬</span>{([['name', '가나다'], ['power', '위력'], ['type', '타입'], ['acc', '명중'], ['pp', 'PP']] as const).map(([k, l]) =>
 			<button class={sort === k ? 'on' : ''} onClick={() => setS(k)}>{l}</button>)}</div>
@@ -557,12 +572,122 @@ function MovePicker({ gen, species, current, onPick, all }: { gen: Gen; species:
 
 function AbilityPicker({ onPick }: { onPick: (id: string) => void }) {
 	const [q, setQ] = useState('');
-	const list = useMemo(() => Object.entries(RAW.abilities).map(([id, a]: [string, any]) => ({ id, n: a.n as string })).sort((a, b) => ko(a.n, b.n)), []);
+	const [ed, setEd] = useState<CAbility | null>(null), [ver, bump] = useState(0);
+	const list = useMemo(() => Object.entries(RAW.abilities).filter(([, a]: [string, any]) => !a.cu).map(([id, a]: [string, any]) => ({ id, n: a.n as string })).sort((a, b) => ko(a.n, b.n)), [ver]);
+	const mine = loadCAbilities();
+	if (ed) return <CAbilityEditor a={ed} onDone={() => { setEd(null); bump(x => x + 1); }} />;
 	return <>
+		<div class="fk-box">
+			<h3 class="sec">🃏 커스텀 특성 <small class="muted">{mine.length}/{CAB_MAX}</small></h3>
+			{mine.map(a => <div class="fk-row"><button class="pick-row" onClick={() => onPick(a.id)}><span class="pick-name">{a.n}<small class="muted block">{abilityDesc(a.id)}</small></span></button>
+				<button class="btn small" onClick={() => setEd(a)}>편집</button></div>)}
+			<button class="btn fk-add" disabled={mine.length >= CAB_MAX} onClick={() => setEd(newCAbility())}>＋ 커스텀 특성 만들기</button>
+		</div>
 		<input class="search" placeholder="특성 검색" value={q} onInput={e => setQ((e.target as HTMLInputElement).value)} />
 		<div class="pick-list">{list.filter(a => matches(q, a.n, a.id)).sort((a, b) => qRank(q, a.n) - qRank(q, b.n)).map(a => <button class="pick-row" onClick={() => onPick(a.id)}>
 			<span class="pick-name">{a.n}<small class="muted block">{abilityDesc(a.id)}</small></span></button>)}</div>
 	</>;
+}
+
+/** 커스텀 기술 만들기·고치기 (custom-move.ts) */
+function CMoveEditor({ m: m0, gen, onDone }: { m: CMove; gen: Gen; onDone: () => void }) {
+	const isNew = !loadCMoves().some(x => x.id === m0.id);
+	const [m, setM] = useState<CMove>(() => JSON.parse(JSON.stringify(m0)));
+	const [open, setOpen] = useState<number | null>(null), [pickAn, setPickAn] = useState(false);
+	const up = (p: Partial<CMove>) => setM({ ...m, ...p });
+	const st = m.cat === 'Status';
+	const setFx = (i: number, f: MFx) => { const fx = m.fx.slice(); fx[i] = f; up({ fx }); };
+	const done = () => { const n = m.n.trim().slice(0, 12); if (!n) { toast('이름을 넣어 주세요'); return; }
+		const list = loadCMoves(), i = list.findIndex(x => x.id === m.id), g = tidyMove({ ...m, n, d: m.d?.trim() || undefined });
+		if (i >= 0) list[i] = g; else list.push(g);
+		saveCMoves(list); toast(`${n} ${isNew ? '만들었습니다' : '저장했습니다'}`); onDone(); };
+	const del = async () => { if (!(await confirmBox('커스텀 기술 지우기', `${m.n}${'\n'}이 기술을 넣어 둔 포켓몬은 그 칸의 기술을 쓸 수 없게 됩니다. 정말 지울까요?`, '지운다', '그만두기'))) return; saveCMoves(loadCMoves().filter(x => x.id !== m.id)); onDone(); };
+	const sel = (v: string | undefined, opts: [string, string][], on: (v: string) => void) => <select value={v || ''} onChange={e => on((e.target as HTMLSelectElement).value)}>{opts.map(([k, l]) => <option value={k}>{l}</option>)}</select>;
+	const numIn = (v: number | undefined, on: (n: number) => void, min: number, max: number) => <input class="ca-num" type="number" min={min} max={max} value={v ?? ''} onInput={e => { const x = parseInt((e.target as HTMLInputElement).value, 10); if (!isNaN(x)) on(Math.max(min, Math.min(max, x))); }} />;
+	if (pickAn) return <><p class="muted small">연출(애니메이션·효과음)을 빌릴 기술을 골라 주세요.</p><MovePicker gen={gen} species="" current={[]} onPick={id => { up({ an: id }); setPickAn(false); }} all={false} pool /></>;
+	const fxOpts = MFX.filter(x => x.only !== (st ? 'attack' : 'status'));
+	const seg = <K extends string>(items: [K, string][], v: K, on: (k: K) => void) => <div class="seg">{items.map(([k, l]) => <button class={v === k ? 'on' : ''} onClick={() => on(k)}>{l}</button>)}</div>;
+	return <div class="ca-ed">
+		<label class="field-label">이름<input value={m.n} maxLength={12} onInput={e => up({ n: (e.target as HTMLInputElement).value })} /></label>
+		<label class="field-label">설명 <small class="muted">비워 두면 자동으로 만듭니다</small><input value={m.d || ''} maxLength={80} placeholder={autoMoveDesc(tidyMove(m))} onInput={e => up({ d: (e.target as HTMLInputElement).value })} /></label>
+		<h3 class="sec">타입</h3>
+		<div class="type-filter fk-types">{ALL_TYPES.filter(t => t !== 'Stellar').map(t => <button class={m.type === t ? 'on' : ''} onClick={() => up({ type: t })}><TypeBadge type={t} small /></button>)}</div>
+		<h3 class="sec">기본 수치</h3>
+		<div class="set-row"><span>분류</span>{seg([['Physical', '물리'], ['Special', '특수'], ['Status', '변화']], m.cat, k => up({ cat: k, fx: m.fx.filter(f => mfxDef(f.k)?.only !== (k === 'Status' ? 'attack' : 'status')) }))}</div>
+		<div class="mk-nums">
+			<label class="mk-num"><span>위력</span>{st ? <input value="—" disabled /> : numIn(m.bp, n => up({ bp: n }), 1, 250)}</label>
+			<label class="mk-num"><span>명중 <small>(0=필중)</small></span>{numIn(m.acc, n => up({ acc: n }), 0, 100)}</label>
+			<label class="mk-num"><span>PP</span>{numIn(m.pp, n => up({ pp: n }), 1, 40)}</label>
+			<label class="mk-num"><span>우선도</span>{numIn(m.pri, n => up({ pri: n }), -7, 5)}</label>
+		</div>
+		<div class="set-row"><span>대상</span>{seg(TARGETS, m.target, k => up({ target: k }))}</div>
+		<div class="mk-flags">{MOVE_FLAGS.map(([k, l]) => <label class="check"><input type="checkbox" checked={m.flags.includes(k)} onChange={() => up({ flags: m.flags.includes(k) ? m.flags.filter(x => x !== k) : [...m.flags, k] })} /> {l} 기술</label>)}
+			{!st && <label class="check"><input type="checkbox" checked={!!m.crit} onChange={() => up({ crit: !m.crit })} /> 반드시 급소</label>}</div>
+		<h3 class="sec">추가 효과 <small class="muted">{m.fx.length}/{MFX_MAX} (눌러서 고침)</small></h3>
+		{m.fx.map((f, i) => { const [w, n, v] = mfxText(f, m.cat), d = mfxDef(f.k)!; return <div class={'mk-fx' + (open === i ? ' open' : '')}>
+			<button class="mk-fx-head" onClick={() => setOpen(open === i ? null : i)}><span class="mk-chip when">{w}</span><i class="mk-arrow" /><span class="mk-chip what">{n}</span>{v && <b class="mk-val">{v}</b>}</button>
+			<button class="mk-x" aria-label="이 효과 지우기" onClick={() => { up({ fx: m.fx.filter((_, k) => k !== i) }); setOpen(null); }}><i /></button>
+			{open === i && <div class="ca-form">
+				<label class="ca-what"><span>무엇을</span>{sel(f.k, fxOpts.map(x => [x.id, x.name]), k => { const nd = mfxDef(k)!; setFx(i, { k, ...(nd.def || {}) }); })}</label>
+				{d.a && <label><span>대상</span>{sel(f.a, d.a === 'stat' ? CSTATS : d.a === 'status' ? STATUSES : d.a === 'weather' ? WEATHERS : TERRAINS, a => setFx(i, { ...f, a }))}</label>}
+				{d.n === 'rank' && <label><span>랭크</span>{numIn(f.n, n => setFx(i, { ...f, n }), -6, 6)}</label>}
+				{d.n === 'pct' && <label><span>%</span>{numIn(f.n, n => setFx(i, { ...f, n }), 1, 100)}</label>}
+				{d.n === 'hits' && <label><span>횟수</span>{sel(String(f.n || 2), [['2', '2회'], ['3', '3회'], ['25', '2~5회']], n => setFx(i, { ...f, n: +n }))}</label>}
+				{d.c && !st && <label><span>확률 %</span>{numIn(f.c, c => setFx(i, { ...f, c }), 1, 100)}</label>}
+			</div>}</div>; })}
+		<button class="btn mk-add" disabled={m.fx.length >= MFX_MAX} onClick={() => { up({ fx: [...m.fx, newMFx(m.cat)] }); setOpen(m.fx.length); }}>＋ 효과 추가</button>
+		<h3 class="sec">연출</h3>
+		<button class="pick-row" onClick={() => setPickAn(true)}><span class="pick-name">{moveKo(m.an)}의 연출을 빌림<small class="muted block">기존 기술의 애니메이션·효과음을 그대로 씁니다</small></span><span class="btn small">바꾸기</span></button>
+		<div class="ca-btns">{!isNew && <button class="btn danger" onClick={del}>삭제</button>}<button class="btn ghost" onClick={onDone}>그만두기</button><button class="btn primary" onClick={done}>{isNew ? '만들기' : '저장'}</button></div>
+	</div>;
+}
+/** 커스텀 특성 만들기·고치기 (custom-ability.ts): 「언제 · 조건 → 무엇을」 규칙을 네 줄까지 */
+function CAbilityEditor({ a: a0, onDone }: { a: CAbility; onDone: () => void }) {
+	const isNew = !loadCAbilities().some(x => x.id === a0.id);
+	const [a, setA] = useState<CAbility>(() => JSON.parse(JSON.stringify(a0)));
+	const [open, setOpen] = useState<number | null>(isNew ? 0 : null);
+	const setRule = (i: number, r: CRule) => { const rules = a.rules.slice(); rules[i] = r; setA({ ...a, rules }); };
+	const done = () => { const n = a.n.trim().slice(0, 12); if (!n) { toast('이름을 넣어 주세요'); return; } if (!a.rules.length) { toast('효과를 하나 이상 넣어 주세요'); return; }
+		const list = loadCAbilities(), i = list.findIndex(x => x.id === a.id), g = { ...a, n, d: a.d?.trim() || undefined };
+		if (i >= 0) list[i] = g; else list.push(g);
+		saveCAbilities(list); toast(`${n} ${isNew ? '만들었습니다' : '저장했습니다'}`); onDone(); };
+	const del = async () => { if (!(await confirmBox('커스텀 특성 지우기', `${a.n}${'\n'}이 특성을 지닌 포켓몬은 특성이 없는 것처럼 싸우게 됩니다. 정말 지울까요?`, '지운다', '그만두기'))) return; saveCAbilities(loadCAbilities().filter(x => x.id !== a.id)); onDone(); };
+	const sel = (v: string | undefined, opts: [string, string][], on: (v: string) => void, none?: string) => <select value={v || ''} onChange={e => on((e.target as HTMLSelectElement).value)}>
+		{none !== undefined && <option value="">{none}</option>}{opts.map(([k, l]) => <option value={k}>{l}</option>)}</select>;
+	const numIn = (v: number | undefined, on: (n: number) => void, step = 1, min = -6, max = 6) => <input class="ca-num" type="number" step={step} min={min} max={max} value={v ?? ''} onInput={e => { const x = parseFloat((e.target as HTMLInputElement).value); if (!isNaN(x)) on(Math.max(min, Math.min(max, x))); }} />;
+	const TYPES: [string, string][] = ALL_TYPES.filter(t => t !== 'Stellar').map(t => [t, typeKo(t)]);
+	const ruleForm = (r: CRule, i: number) => { const d = effDef(r.e)!, up = (p: Partial<CRule>) => setRule(i, { ...r, ...p }), mvw = r.w === 'use' || r.w === 'hit' || r.w === 'afterhit';
+		const f = r.f || {}, s = r.s || {}, uf = (p: any) => { const n: any = { ...f, ...p }; for (const k in n) if (!n[k]) delete n[k]; up({ f: Object.keys(n).length ? n : undefined }); }, us = (p: any) => { const n: any = { ...s, ...p }; for (const k in n) if (!n[k]) delete n[k]; up({ s: Object.keys(n).length ? n : undefined }); };
+		const effs = EFFECTS.filter(x => x.on.includes(r.w));
+		return <div class="ca-form">
+			<label><span>언제</span>{sel(r.w, WHENS as any, w => { const nr = newRule(w as When); setRule(i, { ...nr, s: r.s, f: (w === 'use' || w === 'hit' || w === 'afterhit') ? r.f : undefined }); })}</label>
+			{mvw && <><label><span>기술 타입</span>{sel(f.type, TYPES, v => uf({ type: v }), '모든 타입')}</label>
+				<label><span>기술 분류</span>{sel(f.cat, CATS, v => uf({ cat: v }), '상관없음')}</label>
+				<label><span>기술 성질</span>{sel(f.flag, FLAGS, v => uf({ flag: v }), '상관없음')}</label>
+				<label><span>상성</span>{sel(f.eff, EFFS.map(([k, l]) => [k, l + ' 기술']) as any, v => uf({ eff: v }), '상관없음')}</label>
+				<label><span>위력 상한</span>{sel(f.bp ? String(f.bp) : '', [['60', '위력 60 이하'], ['80', '위력 80 이하']], v => uf({ bp: v ? +v : 0 }), '상관없음')}</label></>}
+			<label><span>내 HP</span>{sel(s.hp, HPS, v => us({ hp: v }), '상관없음')}</label>
+			<label><span>내 상태</span>{sel(s.st, [['any', '상태이상일 때'], ['none', '상태이상이 아닐 때'], ...STATUSES.map(([k, l]) => [k, l + ' 상태일 때'])] as any, v => us({ st: v }), '상관없음')}</label>
+			<label><span>날씨</span>{sel(s.wx, WEATHERS, v => us({ wx: v }), '상관없음')}</label>
+			<label><span>필드</span>{sel(s.tr, TERRAINS, v => us({ tr: v }), '상관없음')}</label>
+			<label><span>도구</span>{sel(s.ni ? '1' : '', [['1', '도구가 없을 때']], v => us({ ni: !!v }), '상관없음')}</label>
+			<label class="ca-what"><span>무엇을</span>{sel(r.e, effs.map(x => [x.id, x.name]), e => { const nd = effDef(e)!; setRule(i, { w: r.w, f: r.f, s: r.s, e, ...(nd.def || {}) }); })}</label>
+			{d.a && <label><span>대상</span>{sel(r.a, d.a === 'stat' ? CSTATS : d.a === 'bstat' ? BATTLE_STATS : d.a === 'type' ? TYPES : d.a === 'status' ? (r.e === 'nostatus' ? [['all', '모든 상태이상'], ...STATUSES] : STATUSES.filter(x => x[0] !== 'frz' || true)) : d.a === 'weather' ? WEATHERS : TERRAINS, v => up({ a: v }))}</label>}
+			{d.n && <label><span>{d.n === 'mult' ? '배율' : d.n === 'rank' ? '랭크' : d.n === 'pct' ? '% (최대 HP)' : '더하기'}</span>{d.n === 'mult' ? numIn(r.n, n => up({ n }), 0.1, 0, 4) : d.n === 'pct' ? numIn(r.n, n => up({ n }), 1, 1, 100) : d.n === 'rank' ? numIn(r.n, n => up({ n: Math.round(n) }), 1, -6, 6) : numIn(r.n, n => up({ n: Math.round(n) }), 1, 1, 5)}</label>}
+			{d.c && <label><span>확률 %</span>{numIn(r.c, c => up({ c: Math.round(c) }), 1, 1, 100)}</label>}
+		</div>; };
+	return <div class="ca-ed">
+		<label class="field-label">이름<input value={a.n} maxLength={12} onInput={e => setA({ ...a, n: (e.target as HTMLInputElement).value })} /></label>
+		<label class="field-label">설명 <small class="muted">비워 두면 효과에서 자동으로 만듭니다</small><input value={a.d || ''} maxLength={80} placeholder={autoDesc(a)} onInput={e => setA({ ...a, d: (e.target as HTMLInputElement).value })} /></label>
+		<h3 class="sec">효과 <small class="muted">{a.rules.length}/{RULE_MAX} · 언제 → 무엇을 (눌러서 고침)</small></h3>
+		{a.rules.map((r, i) => { const [n, v] = whatText(r); return <div class={'mk-fx' + (open === i ? ' open' : '')}>
+			<button class="mk-fx-head" onClick={() => setOpen(open === i ? null : i)}><span class="mk-chip when">{whenText(r)}</span><i class="mk-arrow" /><span class="mk-chip what">{n}</span>{v && <b class="mk-val">{v}</b>}</button>
+			<button class="mk-x" aria-label="이 효과 지우기" onClick={() => { setA({ ...a, rules: a.rules.filter((_, k) => k !== i) }); setOpen(null); }}><i /></button>
+			{open === i && ruleForm(r, i)}</div>; })}
+		<button class="btn mk-add" disabled={a.rules.length >= RULE_MAX} onClick={() => { setA({ ...a, rules: [...a.rules, newRule('use')] }); setOpen(a.rules.length); }}>＋ 효과 추가</button>
+		<p class="muted small">예) 원격: 기술을 쓸 때 → 접촉하지 않는 기술로 · 예리함: 베기 기술을 쓸 때 → 위력 ×1.5 · 불가사의부적: 효과가 굉장하지 않은 기술을 맞을 때 → 무효 · 근성: 상태이상일 때 항상 → 내 공격 ×1.5</p>
+		<div class="ca-btns">{!isNew && <button class="btn danger" onClick={del}>삭제</button>}<button class="btn ghost" onClick={onDone}>그만두기</button><button class="btn primary" onClick={done}>{isNew ? '만들기' : '저장'}</button></div>
+	</div>;
 }
 
 type ItemSort = 'name' | 'popular';

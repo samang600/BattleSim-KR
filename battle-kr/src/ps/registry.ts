@@ -185,6 +185,20 @@ export function registerFakemon(list: { id: string; name: string; types: string[
 		FAKEMON_DEX[f.id] = P[f.id] = { num: 20001 + i, name: f.name, types: f.types, baseStats: { hp: f.bs[0], atk: f.bs[1], def: f.bs[2], spa: f.bs[3], spd: f.bs[4], spe: f.bs[5] },
 			abilities: { 0: (base_abilities as any).Abilities[f.ability]?.name || 'Pressure' }, heightm: L.heightm, weightkg: L.weightkg, color: L.color, eggGroups: ['Undiscovered'], gen: 9 }; });
 }
+/** 커스텀 특성(custom-ability.ts)을 엔진 도감에: 기본 특성 표에 넣어 두고, 이미 읽은 도감은 engine.ts 가 배틀 직전에 맞춤 */
+export const CUSTOM_ABILITIES: { [id: string]: any } = {};
+export function registerCustomAbilities(table: { [id: string]: any }) {
+	const A: any = (base_abilities as any).Abilities;
+	for (const id of Object.keys(CUSTOM_ABILITIES)) { delete CUSTOM_ABILITIES[id]; delete A[id]; }
+	for (const id in table) CUSTOM_ABILITIES[id] = A[id] = table[id];
+}
+/** 커스텀 기술(custom-move.ts)도 같은 식으로 */
+export const CUSTOM_MOVES: { [id: string]: any } = {};
+export function registerCustomMoves(table: { [id: string]: any }) {
+	const M: any = (base_moves as any).Moves;
+	for (const id of Object.keys(CUSTOM_MOVES)) { delete CUSTOM_MOVES[id]; delete M[id]; }
+	for (const id in table) CUSTOM_MOVES[id] = M[id] = table[id];
+}
 export const MODS: string[] = ['krchamp', 'krchampc', ...Object.keys(ERA_MODS)];
 const MOD_FILES: { [path: string]: any } = {
 	'/ps/data/mods/krchamp/scripts': { Scripts: { inherit: 'gen9', gen: 9 } },

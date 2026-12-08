@@ -1,7 +1,7 @@
 /** 시뮬레이터(Battle) 를 감싸 플레이어(p1) ↔ AI(p2) 대전을 진행 */
 import { Battle } from '../../sim/battle';
 import { Dex } from '../../sim/dex';
-import { FAKEMON_DEX } from './ps/registry';
+import { FAKEMON_DEX, CUSTOM_ABILITIES, CUSTOM_MOVES } from './ps/registry';
 import type { PokemonSet } from '../../sim/teams';
 import { chooseAI } from './ai';
 import { loadSettings } from './store';
@@ -76,7 +76,8 @@ export class Session {
 		// 도구로 모습이 정해지는 포켓몬(아르세우스+플레이트, 실버디+메모리, 기라티나+큰백금옥, 오거폰+가면 등)은 지닌 도구에 맞는 모습으로.
 		// 쇼다운은 팀 검사 때 바꾸지만 이 앱은 검사를 거치지 않으므로 여기서 맞춤 (자시안·자마젠타의 검왕·방패왕은 엔진이 배틀 시작 때 바꿈)
 		for (const sd of [cfg.p1, cfg.p2]) for (const st of (sd?.team || []) as any[]) {
-			const to = formForItem(st.species, st.item || '', true);
+			// 치트 배틀: 전용 도구가 없어도 고른 모습 그대로 (오리진폼·검왕·방패왕·오거폰의 가면 모습 등)
+			const to = formForItem(st.species, st.item || '', true, !cfg.cheat);
 			if (toID(to) !== toID(st.species)) { st.species = to; const ab = (speciesData(toID(to), 9) as any)?.ab as string[] | undefined; if (ab?.length && !ab.includes(toID(st.ability))) st.ability = ab[0]; }
 		}
 		// 잠재파워는 8세대부터 없는 기술: 소드실드·스칼렛바이올렛·챔피언스 풀에서는 뺌 (기술이 하나도 안 남으면 몸통박치기)
@@ -89,6 +90,13 @@ export class Session {
 			const P = d.dataCache?.Pokedex; if (!P) continue;
 			for (const id of Object.keys(P)) if (/^fakemon\d+$/.test(id) && !FAKEMON_DEX[id]) { delete P[id]; d.species.speciesCache.delete(id); }
 			for (const id in FAKEMON_DEX) { P[id] = FAKEMON_DEX[id]; d.species.speciesCache.delete(id); }
+			// 커스텀 특성도 같은 식으로
+			const AB = d.dataCache?.Abilities;
+			if (AB) { for (const id of Object.keys(AB)) if (/^customability\d+$/.test(id) && !CUSTOM_ABILITIES[id]) { delete AB[id]; d.abilities.abilityCache.delete(id); }
+				for (const id in CUSTOM_ABILITIES) { AB[id] = CUSTOM_ABILITIES[id]; d.abilities.abilityCache.delete(id); } }
+			const MV = d.dataCache?.Moves;
+			if (MV) { for (const id of Object.keys(MV)) if (/^custommove\d+$/.test(id) && !CUSTOM_MOVES[id]) { delete MV[id]; d.moves.moveCache.delete(id); }
+				for (const id in CUSTOM_MOVES) { MV[id] = CUSTOM_MOVES[id]; d.moves.moveCache.delete(id); } }
 		}
 		this.battle = new Battle({
 			formatid: formatid as any,

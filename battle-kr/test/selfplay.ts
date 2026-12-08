@@ -9,6 +9,10 @@ import { factoryPool, FACTORY_GRADES, towerOpponent } from '../src/modes';
 import { learnset as __lsFn, itemInPool as __itemIn } from '../src/data';
 import { itemAllowed as __itemOk, megaStoneAllowed as __megaOk } from '../src/rules';
 (window as any).__md = { learnset: __lsFn, itemInPool: __itemIn, itemAllowed: __itemOk, megaStoneAllowed: __megaOk };
+import { saveCAbilities as __saveCab } from '../src/custom-ability';
+(window as any).__cab = { save: __saveCab };
+import { saveCMoves as __saveCmv } from '../src/custom-move';
+(window as any).__cmv = { save: __saveCmv };
 (window as any).__tower = towerOpponent;   // scripts/gen-tower-sheet.cjs (배틀타워 상대 표)
 import { setSmogon, aiPickEntry } from '../src/smogon';
 import { rankerTeam, rankerCount, rankerSources } from '../src/pokedb';

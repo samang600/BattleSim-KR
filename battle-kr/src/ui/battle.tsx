@@ -7,6 +7,7 @@ import { KoreanText, parseLine, effectInfo, type ParsedLine } from '../text';
 import { moveData, moveKo, speciesData, speciesKo, toID, abilityKo, itemKo, natureKo, STAT_SHORT, STAT_KO, typeKo, abilityDesc,
 	itemDesc, RAW, floats, type Gen } from '../data';
 import { toSimTeam, conceptBall, type PSet } from '../sets';
+import { customAnim } from '../custom-move';
 import { BattleLog, type LogMeta } from './battle-log';
 import { loadSettings, updateRecords, saveReplay, newId, save as saveKey } from '../store';
 import { emitBattleEnd } from '../battle-hooks';
@@ -1014,6 +1015,8 @@ function typeTint(type: string) {
 				showMsg(msgs.shift()!);
 				const mon = activeMon(p.args[1]);
 				noteSeen(mon, p);
+				// 커스텀 기술: 연출·효과음은 빌린 기술의 것 (이름·기록은 위에서 이미 커스텀 기술로 나감)
+				{ const an = customAnim(p.args[2]); if (an) p.args[2] = (RAW.moves as any)[an] ? sessionRef.current?.battle.dex.moves.get(an).name || an : an; }
 				soundMoveCry(p, mon);
 				rerender();
 				const used = p.kw.noanim || p.kw.still ? false : await tryRebornAnim(p);
