@@ -6,6 +6,9 @@ declare const __APP_VERSION__: string;
 export const APP_VERSION: string = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0';
 
 export const CHANGELOG: Change[] = [
+	{ ver: '2.93.0', date: '2026-12-08', title: '캐롤 음악', items: [
+		['new', '배틀 음악에 캐롤 네 곡이 생겼어요: 징글벨 · 위 위시 유 · 덱 더 홀스 어레인지와 새로 쓴 「눈 내리는 결전」. 승부 전 화면의 음악 고르기에서 「캐롤 · …」을 골라 보세요.'],
+	] },
 	{ ver: '2.92.0', date: '2026-12-08', title: '커스텀 특성 · 커스텀 기술', items: [
 		['new', '치트 팀에서 「커스텀 특성」과 「커스텀 기술」을 만들 수 있어요. 특성은 「언제 → 무엇을」을 조합하고, 기술은 수치와 추가 효과를 정합니다.'],
 		['up', '커스텀 포켓몬: 메가진화 모습도 빌릴 수 있고, 그림을 앞모습·뒷모습 따로 넣을 수 있어요. 치트 배틀에서는 전용 도구 없이도 오리진폼·검왕 등이 그 모습으로 나옵니다.'],

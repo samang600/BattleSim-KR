@@ -624,6 +624,63 @@ NEW.update({
     ], {'main': 'k.....h.s.....h.', 'intro': '................'}, 'k.....h.s...s.s.',
      {'lead': 'p50', 'env': 'swell', 'vib': 1.2, 'echo': [0.22, 0.38, 0.3], 'harm': 'tri', 'bassv': 'tri'}),
 })
+# ── 캐롤 (2026 겨울): 저작권이 끝난 옛 캐롤 세 곡의 배틀용 어레인지 + 새로 쓴 캐롤 풍 한 곡 ──
+NEW.update({
+    # 징글벨 (J. Pierpont, 1857) — 다장조 164. 의도: 절(썰매가 달리기 시작)은 베이스를 2분음표로 비우고 종소리 아르페지오만 얹어 가볍게,
+    # 후렴에서 갤럽 베이스와 3도 화음을 한꺼번에 넣어 「달린다」는 느낌이 터지게. 후렴 8마디째 D7→G7 (도미넌트의 도미넌트)로 한 번 더 밀어 올린 뒤 으뜸화음으로 풀어 줌.
+    'xjingle': (164, [
+        ('intro', ['C', 'G7'], 'e6.2 e6.2 e6.4 e6.2 e6.2 e6.4|d6.2 d6.2 d6.4 g6.8', {'harm': 'none', 'bass': 'half', 'drum': 'intro'}),
+        ('A', ['C', 'C', 'C', 'F', 'F', 'G7', 'G7', 'C', 'C', 'C', 'C', 'F', 'F', 'G7', 'G7', 'C'],
+         'g5.4 e6.4 d6.4 c6.4|g5.12 g5.2 g5.2|g5.4 e6.4 d6.4 c6.4|a5.16|a5.4 f6.4 e6.4 d6.4|b5.16|g6.4 g6.4 f6.4 d6.4|e6.12 r.4|'
+         'g5.4 e6.4 d6.4 c6.4|g5.12 g5.2 g5.2|g5.4 e6.4 d6.4 c6.4|a5.12 a5.4|a5.4 f6.4 e6.4 d6.4|g6.4 g6.4 g6.4 g6.4|a6.4 g6.4 f6.4 d6.4|c6.8 g6.8',
+         {'harm': 'offbeat', 'bass': 'half', 'arp': 'bell'}),
+        ('B', ['C', 'C', 'C', 'C', 'F', 'C', 'D7', 'G7', 'C', 'C', 'C', 'C', 'F', 'C', 'G7', 'C'],
+         'e6.4 e6.4 e6.8|e6.4 e6.4 e6.8|e6.4 g6.4 c6.6 d6.2|e6.16|f6.4 f6.4 f6.6 f6.2|f6.4 e6.4 e6.4 e6.2 e6.2|e6.4 d6.4 d6.4 e6.4|d6.8 g6.8|'
+         'e6.4 e6.4 e6.8|e6.4 e6.4 e6.8|e6.4 g6.4 c6.6 d6.2|e6.16|f6.4 f6.4 f6.6 f6.2|f6.4 e6.4 e6.4 e6.2 e6.2|g6.4 g6.4 f6.4 d6.4|c6.12 r.4',
+         {'harm': 'third', 'bass': 'gallop', 'arp': 'updown', 'drum': 'b'}),
+    ], {'main': 'k.h.h.h.s.h.h.hh', 'b': 'k.hhs.hhk.hhs.hh', 'intro': 'h.h.h.h.h.h.hhhh'}, 'k.h.s.h.s.s.ssss',
+     {'lead': 'p50', 'vib': 0.5, 'echo': [0.12, 0.25, 0.2], 'harm': 'p25', 'arp': 0.125, 'bassv': 'tri'}),
+    # 위 위시 유 어 메리 크리스마스 (영국 전래) — 사장조 3/4 186. 의도: 원곡의 「한 마디씩 올라가는 화음(G→C→A7→D→B7→Em)」이 곧 긴장의 계단이므로 그 진행을 그대로 살리고,
+    # 왈츠 반주(첫 박 베이스·둘째 셋째 박 화음)로 무도회풍 결전처럼. 「굿 타이딩스」 구간은 선율을 길게 끌어 숨을 고른 뒤 다시 돌아감.
+    'xwish': (186, [
+        ('intro', ['G', 'D7'], 'g6.4 b6.4 d7.4|c7.4 a6.4 d6.4', {'harm': 'none', 'bass': 'waltz', 'drum': 'intro'}),
+        ('A', ['G', 'C', 'A7', 'D', 'B7', 'Em', 'C', 'G', 'G', 'C', 'A7', 'D', 'B7', 'Em', 'C', 'G'],
+         'g6.4 g6.2 a6.2 g6.2 f#6.2|e6.4 e6.4 e6.4|a6.4 a6.2 b6.2 a6.2 g6.2|f#6.4 d6.4 d6.4|b6.4 b6.2 c7.2 b6.2 a6.2|g6.4 e6.4 d6.2 d6.2|e6.4 a6.4 f#6.4|g6.8 d6.4|'
+         'g6.4 g6.2 a6.2 g6.2 f#6.2|e6.4 e6.4 e6.4|a6.4 a6.2 b6.2 a6.2 g6.2|f#6.4 d6.4 d6.4|b6.4 b6.2 c7.2 b6.2 a6.2|g6.4 e6.4 d6.2 d6.2|e6.4 a6.4 f#6.4|g6.8 d6.4',
+         {'harm': 'waltz', 'bass': 'waltz', 'arp': 'bell'}),
+        ('B', ['G', 'D', 'Em', 'D', 'G', 'D', 'C', 'G'],
+         'g6.4 g6.4 g6.4|f#6.8 f#6.4|g6.4 f#6.4 e6.4|d6.8 a6.4|b6.4 a6.4 g6.4|d7.4 d6.4 d6.2 d6.2|e6.4 a6.4 f#6.4|g6.8 d6.4',
+         {'harm': 'third', 'bass': 'waltz', 'drum': 'b'}),
+    ], {'main': 'k...h...h...', 'b': 'k...h.h.h.h.', 'intro': 'h...h...h...'}, 'k...s...s.ss',
+     {'lead': 'p25', 'vib': 0.7, 'echo': [0.16, 0.3, 0.25], 'harm': 'tri', 'arp': 0.125, 'bassv': 'tri'}, 12),
+    # 덱 더 홀스 (웨일스 전래) — 바장조 172. 의도: 「파 라 라」의 내려오는 음계가 곡의 얼굴이라 그 줄마다 3도 아래 대선율을 붙여 합창처럼,
+    # 가운데 줄(올라가는 줄)에서 화음을 C→Dm→G7→C 로 딸림조에 잠깐 머물렀다가 마지막 줄에서 Bb(버금딸림)를 거쳐 돌아오게 해 「집으로 돌아온」 느낌.
+    'xdeck': (172, [
+        ('intro', ['F', 'C7'], 'c6.2 f6.2 a6.2 c7.2 a6.4 f6.4|e6.2 g6.2 bb6.2 c7.2 c7.8', {'harm': 'pad', 'bass': 'march', 'drum': 'intro'}),
+        ('A', ['F', 'F', 'C7', 'F', 'F', 'F', 'C7', 'F'],
+         'c7.6 bb6.2 a6.4 g6.4|f6.4 g6.4 a6.4 f6.4|g6.2 a6.2 bb6.2 g6.2 a6.6 g6.2|f6.4 e6.4 f6.8|'
+         'c7.6 bb6.2 a6.4 g6.4|f6.4 g6.4 a6.4 f6.4|g6.2 a6.2 bb6.2 g6.2 a6.6 g6.2|f6.4 e6.4 f6.8',
+         {'harm': 'third', 'bass': 'march', 'arp': 'bell'}),
+        ('B', ['C', 'F', 'G7', 'C', 'F', 'F', 'Bb', 'F'],
+         'g6.6 a6.2 bb6.4 g6.4|a6.6 bb6.2 c7.4 g6.4|a6.2 b6.2 c7.4 d7.2 e7.2 f7.4|e7.4 d7.4 c7.8|'
+         'c7.6 bb6.2 a6.4 g6.4|f6.4 g6.4 a6.4 f6.4|d7.2 d7.2 d7.2 d7.2 c7.6 bb6.2|a6.4 g6.4 f6.8',
+         {'harm': 'stab', 'bass': 'gallop', 'arp': 'updown', 'drum': 'b'}),
+    ], {'main': 'k.h.s.h.k.h.s.hh', 'b': 'k.hhs.hkk.hhs.hh', 'intro': 'k...h.h.s...h.h.'}, 'k.h.s.h.s.ssssss',
+     {'lead': 'saw', 'vib': 0.5, 'echo': [0.1, 0.22, 0.18], 'harm': 'p25', 'arp': 0.12, 'bassv': 'p50'}),
+    # 눈 내리는 결전 (새로 쓴 곡) — 라장조 138. 의도: 캐롤의 어법(순차로 오르내리는 선율, I–vi–IV–V, 「아멘」 버금딸림 마침)을 빌려 새로 쓴 곡.
+    # A 는 한 음씩 걸어 올라가 높은 레에 닿았다가 내려오는 한 호흡, B 는 나란한조(Bm)로 어두워져 눈보라가 치고, 끝에서 G→D 「아멘」 마침으로 딸림화음 없이 조용히 풀림.
+    'xsnow': (138, [
+        ('intro', ['D', 'A7'], 'a6.2 f#6.2 d6.2 f#6.2 a6.4 d7.4|g6.2 e6.2 c#6.2 e6.2 a6.8', {'harm': 'none', 'bass': 'sustain', 'drum': 'intro'}),
+        ('A', ['D', 'Bm', 'G', 'A', 'D', 'Bm', 'A7', 'D'],
+         'f#6.4 f#6.2 g6.2 a6.4 d6.4|b6.4 a6.2 g6.2 f#6.8|g6.4 g6.2 a6.2 b6.4 g6.4|a6.4 g6.2 f#6.2 e6.8|'
+         'f#6.4 f#6.2 g6.2 a6.4 d7.4|d7.4 c#7.2 b6.2 a6.4 f#6.4|e6.4 g6.4 a6.4 c#6.4|d6.12 r.4',
+         {'harm': 'pad', 'bass': 'half', 'arp': 'bell'}),
+        ('B', ['Bm', 'F#m', 'G', 'D', 'Em', 'A', 'G', 'D'],
+         'b6.4 d7.4 f#7.6 e7.2|c#7.4 a6.4 f#6.8|g6.4 b6.4 d7.6 b6.2|a6.4 f#6.4 d6.8|e6.4 g6.4 b6.6 a6.2|a6.4 c#7.4 e7.8|d7.4 b6.4 g6.4 b6.4|a6.8 f#6.8',
+         {'harm': 'third', 'bass': 'walk', 'arp': 'updown', 'drum': 'b'}),
+    ], {'main': 'k.h.s.h.k.h.s.hh', 'b': 'k.hhs.h.k.hhs.hh', 'intro': 'h.h.h.h.h.h.h.h.'}, 'k.h.s.h.s.s.ssss',
+     {'lead': 'p50', 'env': 'swell', 'vib': 0.9, 'echo': [0.2, 0.36, 0.3], 'harm': 'tri', 'arp': 0.125, 'bassv': 'tri'}),
+})
 for k, (bpm, secs, *dr) in NEW.items():
     bar = dr[3] if len(dr) > 3 else 16
     print(consonance(k, secs, bar))
@@ -652,6 +709,6 @@ if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '../src/gen/chip-gen3.json')
     for k, v in SONGS.items():
         n = len(v['lead']); assert all(len(v[c]) == n for c in ('harm', 'bass', 'arp', 'drums')), k
-        print(k, f"{v['bpm']}bpm", f"{n // (12 if k in ('g3yume', 'g3firefly') else 16)}마디", f"{n * 60 / v['bpm'] / 4:.0f}초", 'intro', v['intro'])
+        print(k, f"{v['bpm']}bpm", f"{n // (12 if k in ('g3yume', 'g3firefly', 'xwish') else 16)}마디", f"{n * 60 / v['bpm'] / 4:.0f}초", 'intro', v['intro'])
     json.dump(SONGS, open(out, 'w'), ensure_ascii=False)
     print('→', out)

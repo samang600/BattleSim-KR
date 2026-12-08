@@ -398,6 +398,7 @@ export const BGM_CHOICES: [string, string][] = [['random', '기본'], ['shuffle'
 	['g3battle', '트레이너 배틀 2'], ['g3gym', '관장전'], ['g3frontier', '배틀 프런티어'],
 	['g3rival', '라이벌 배틀'], ['g3evil', '악의 조직 2'], ['g3brain', '프런티어 브레인'], ['g3champion', '챔피언 결전 2'],
 	['g3palace', '배틀팰리스'], ['g3factory', '배틀팩토리'], ['g3rank', '랭크 매치'], ['g3rush', '보스 러시'], ['g3daily', '오늘의 도전'],
+	['xjingle', '캐롤 · 징글벨'], ['xwish', '캐롤 · 위 위시 유'], ['xdeck', '캐롤 · 덱 더 홀스'], ['xsnow', '캐롤 · 눈 내리는 결전'],
 	['battle2', '옛 칩튠 1'], ['battle3', '옛 칩튠 2']];
 /** 배틀 음악 선택: 설정이 '기본'(random)이면 상황별 곡 (작곡한 곡 우선) */
 export function pickBattleMusic(situation: 'battle' | 'tower' | 'pwt' | 'boss' | 'evil' | 'champion' | 'palace' | 'factory' | 'rank' | 'rush' | 'daily') {
