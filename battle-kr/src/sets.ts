@@ -4,7 +4,7 @@ import { speciesAllowed, megaStoneAllowed, itemAllowed, dataRuleOr, legendCap, t
 import { Teams } from '../../sim/teams';
 import { fixedTera, RAW, speciesData, learnset, moveData, toID, bst, speciesKo, nickKo, megaStonesFor, zCrystalForType, type Gen, type StatID } from './data';
 import FACTORY_SETS from '../../data/random-battles/gen9/factory-sets.json';
-import { smogonSet, synergyPick } from './smogon';
+import { smogonSet, synergyPick, megaTemplate, megaShare } from './smogon';
 
 export interface PSet {
 	name: string; species: string; item: string; ability: string; moves: string[]; nature: string;
@@ -201,11 +201,13 @@ function offenseStyle(bs: number[], ab: string[] = []): 'P' | 'S' | 'M' {
 	return a > c * 1.15 ? 'P' : c > a * 1.15 ? 'S' : 'M';
 }
 /** 메가스톤을 쥐여 줄 때: 메가진화 뒤 공격 성향이 세트와 다르면(예: 메가아쿠스타 = 천하장사 물리형) 메가 모습 기준으로 기술·성격·노력치를 다시 짬 */
-export function fitSetToMega(set: PSet, stone: string, gen: Gen): PSet {
+export function fitSetToMega(set: PSet, stone: string, gen: Gen, doubles = false, quality = 0.7): PSet {
 	set.item = stone;
 	const megaName = (RAW.items as any)[toID(stone)]?.mega;
 	const mega = megaName ? speciesData(toID(megaName), gen) : null;
 	if (!mega) return set;
+	// 메가진화한 모습의 통계(또는 손으로 짠 틀)가 있으면 그것으로 — 기술은 지금 규칙의 기술폭 안에서
+	if (megaTemplate(set, toID(megaName), gen, doubles, quality)) { fixChoiceSet(set, gen); return set; }
 	const want = offenseStyle(mega.bs, mega.ab);
 	let phys = 0, spec = 0;
 	for (const id of set.moves) { const m = moveData(id, gen); if (m?.category === 'Physical') phys++; else if (m?.category === 'Special') spec++; }
@@ -233,7 +235,7 @@ export function randomSetFor(speciesId: string, gen: Gen, level = 50, doubles = 
 	const id = toID(speciesId);
 	// Smogon 사용률 통계가 있으면 실전형 세트 (quality 가 높을수록 자주 쓰는 구성)
 	const sm = smogonSet(id, gen, level, doubles, quality);
-	if (sm && sm.moves.length) { sm.name = nickKo(id); if ((RAW.items as any)[sm.item]?.mega) fitSetToMega(sm, sm.item, gen); return fillMoves(fixChoiceSet(sm, gen), gen); }
+	if (sm && sm.moves.length) { sm.name = nickKo(id); if ((RAW.items as any)[sm.item]?.mega) fitSetToMega(sm, sm.item, gen, doubles, quality); return fillMoves(fixChoiceSet(sm, gen), gen); }
 	const g = generator(gen);
 	let set: PSet;
 	const table = doubles ? g.randomDoublesSets : g.randomSets;
@@ -411,7 +413,7 @@ export function randomTeam(o: PoolOptions & { size: number; level?: number; ivs?
 		return set;
 	});
 	limitGimmickItems(team);
-	if (o.gimmicks !== false) assignGimmicks(team);
+	if (o.gimmicks !== false) assignGimmicks(team, { doubles: !!o.doubles });
 	if (!o.legendOnly) capLegends(team);
 	return o.itemClause === false ? team : dedupeItems(team);
 }
@@ -446,7 +448,7 @@ export function limitGimmickItems(team: PSet[]) {
 }
 
 /** 팀에 메가스톤·Z크리스탈을 하나씩 (가능하면) 나눠 주고 테라스탈 타입을 정함 */
-export function assignGimmicks(team: PSet[], opts: { mega?: number; z?: number } = {}) {
+export function assignGimmicks(team: PSet[], opts: { mega?: number; z?: number; doubles?: boolean } = {}) {
 	const rule = dataRuleOr(loadSettings().battleRule);
 	const megaOnlyRule = rule.kinds.length === 1 && rule.kinds[0] === 'mega';
 	const megaProb = rule.kinds.includes('mega') ? (opts.mega ?? 0.6) * (megaOnlyRule ? 1.6 : 1) : 0;
@@ -456,8 +458,11 @@ export function assignGimmicks(team: PSet[], opts: { mega?: number; z?: number }
 	if (!hasMega && Math.random() < megaProb) {
 		const cands = team.filter(s => megaStonesFor(s.species).some(st => megaStoneAllowed(rule, st)) && !speciesData(s.species, 9)?.req);
 		if (cands.length) {
-			const set = rng.pick(cands);
-			fitSetToMega(set, rng.pick(megaStonesFor(set.species).filter(st => megaStoneAllowed(rule, st))), 9);
+			// 실전에서 메가스톤을 쥐는 비율로 가중 (포켓몬 고르기·메가스톤이 둘일 때 고르기)
+			const opt = cands.flatMap(set => megaStonesFor(set.species).filter(st => megaStoneAllowed(rule, st)).map(st => ({ set, st, w: megaShare(st, !!opts.doubles, rule) })));
+			let r = Math.random() * opt.reduce((a, o) => a + o.w, 0);
+			const o = opt.find(x => (r -= x.w) <= 0) || opt[opt.length - 1];
+			fitSetToMega(o.set, o.st, 9, !!opts.doubles);
 		}
 	}
 	if (!hasZ && Math.random() < zProb) {

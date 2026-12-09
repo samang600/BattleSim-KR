@@ -301,7 +301,7 @@ export function towerOpponent(streak: number, fmt: Fmt, playerTeam: PSet[] = [],
 	if (nfe && team.length < n) team = randomTeam({ gen: 9, size: n, ...nfe, ivs: 10, doubles: isDoubles(fmt), gimmicks: false, quality: 0.1 });
 	// 타입 구애 도전으로 모자라면 종족값 하한만 낮춤 (상한은 지켜서 초반에 강한 포켓몬이 나오지 않게)
 	if (team.length < n) team = randomTeam({ gen: 9, size: n, ...(mt ? { minBst: minBst - 80, maxBst: weak ? 480 : maxBst + 40 } : { minBst, maxBst }), allowSubLegend: tier >= 3, ivs, doubles: isDoubles(fmt), types: mt ? [mt] : undefined, gimmicks: false, quality });
-	team = dedupeItems(stripGimmickItems(assignGimmicks(team, early ? { mega: 0, z: 0 } : { mega: caps.mega ? Math.min(1, 0.3 + tier * 0.15) : 0, z: caps.z ? Math.min(0.8, 0.2 + tier * 0.12) : 0 }), caps));
+	team = dedupeItems(stripGimmickItems(assignGimmicks(team, early ? { mega: 0, z: 0 } : { mega: caps.mega ? Math.min(1, 0.3 + tier * 0.15) : 0, z: caps.z ? Math.min(0.8, 0.2 + tier * 0.12) : 0, doubles: isDoubles(fmt) }), caps));
 	const skill = early ? (diff === 'normal' ? 0.5 : 0.45 + realTier * 0.05) : Math.min(0.97, 0.55 + tier * 0.08);
 	// 5세트(28연승)부터 가끔 실제 랭크배틀·대회 상위 팀(PokéDB·Limitless 등)이 나옴
 	if (!mt && tier >= 4 && Math.random() < (tier >= 6 ? 0.5 : 0.3)) {
@@ -880,7 +880,7 @@ function rankOpponent(rpNew: number, fmt: RankFmt, level: number) {
 	const quality = 0.2 + 0.8 * s; // RP 가 오를수록 Smogon 상위 세트·동료 조합
 	const base = randomTeam({ gen: 9, size: 6 - nLeg, minBst: 420 + Math.round(140 * s), maxBst: rp < 300 ? 580 : undefined, allowSubLegend: rp >= 300, doubles, ivs, gimmicks: false, quality });
 	const legends = nLeg ? randomTeam({ gen: 9, size: nLeg, legendOnly: true, doubles, ivs, gimmicks: false, quality, exclude: new Set(base.map(x => toID(x.species))) }) : [];
-	const team = dedupeItems(assignGimmicks([...base, ...legends]));
+	const team = dedupeItems(assignGimmicks([...base, ...legends], { doubles }));
 	const tr = randomTrainer(trLevel);
 	return { name: tr.name, title: tr.className, sprite: tr.sprite, lines: tr.lines, line: tr.lines.intro, skill, team: withLevel(team, level), named: false, ranker: '' };
 }
