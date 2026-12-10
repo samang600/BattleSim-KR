@@ -1,0 +1,28 @@
+# 개발용 온라인 서버(battlesim-kr-dev, 웹 개발자 빌드 /dev/ 가 씀) 배포 — 수동 실행만.
+# 저장소 시크릿 CLOUDFLARE_API_TOKEN(Workers 스크립트 편집 권한 필요)·CLOUDFLARE_ACCOUNT_ID 를 씀. 정식 서버(battlesim-kr)는 건드리지 않음.
+name: 개발 서버 배포 (battlesim-kr-dev)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 빌드·배포
+        working-directory: battle-kr/server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node build.mjs
+          npx --yes wrangler@4 deploy --env dev

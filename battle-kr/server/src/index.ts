@@ -61,9 +61,38 @@ export default {
 			return env.LOBBY.get(env.LOBBY.idFromName('lobby')).fetch(req);
 		}
 		if (url.pathname === '/backup') return backupRoute(req, env, url);
+		if (url.pathname === '/ps-login' && req.method === 'POST') return psLogin(req);
 		return json({ error: 'not found' }, 404);
 	},
 };
+
+// ── 쇼다운 로그인 중계 (시험판) ──
+// 쇼다운 로그인 서버는 다른 사이트에서 온 요청(CORS)을 받지 않아, 앱 대신 여기서 그대로 전달하고 답(이름 확인서)만 돌려준다.
+// 보내는 곳은 쇼다운 로그인 서버로 고정. 비밀번호는 저장하지도 기록(log)하지도 않는다.
+const PS_LOGIN = 'https://play.pokemonshowdown.com/api/';
+async function psLogin(req: Request): Promise<Response> {
+	let b: any;
+	try { b = JSON.parse(await req.text()); } catch { return json({ error: '요청이 올바르지 않아요' }, 400); }
+	const name = String(b?.name || '').slice(0, 18), pass = String(b?.pass || '').slice(0, 200), challstr = String(b?.challstr || '').slice(0, 2000);
+	const userid = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+	if (!userid || !challstr) return json({ error: '이름을 적어 주세요' }, 400);
+	const form = new URLSearchParams(pass ? { name, pass, challstr } : { userid, challstr });
+	let text = '';
+	try {
+		const r = await fetch(PS_LOGIN + (pass ? 'login' : 'getassertion'), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form.toString() });
+		text = await r.text();
+	} catch { return json({ error: '쇼다운 로그인 서버에 닿지 못했어요' }, 502); }
+	if (pass) {
+		let o: any = null;
+		try { o = JSON.parse(text.replace(/^\]/, '')); } catch {}
+		if (!o?.actionsuccess || !o.assertion) return json({ error: '이름이나 비밀번호가 맞지 않아요' }, 403);
+		text = String(o.assertion);
+	}
+	// 확인서 대신 오는 답: ';' 로 시작 = 등록된 이름(비밀번호 필요), ';;' = 오류 문구
+	if (text.startsWith(';;')) return json({ error: text.slice(2).slice(0, 200) }, 403);
+	if (text.startsWith(';') || !text.trim()) return json({ error: '등록된 이름이에요. 비밀번호를 적어 주세요' }, 403);
+	return json({ assertion: text.trim() });
+}
 
 // ── 세이브 클라우드 백업 (백업 코드 방식: 계정 없음, 코드를 아는 사람만 읽고 덮어씀) ──
 // POST /backup {data, code?} → {code, at}   (code 가 없으면 새 코드, 있으면 그 코드에 덮어씀)

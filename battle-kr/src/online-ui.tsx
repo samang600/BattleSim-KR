@@ -33,6 +33,9 @@ import { chooseTeam, playerName, playerSprite, withLevel, BACK, BgmRow, towerOpp
 import { TeamSession, type CoopFoe } from './online-coop';
 import { OnlineRoom, RemoteSession, matchmake, newRoomCode, normCode, watchLobby, APP_VERSION, setActiveRoom, getActiveRoom, roomRule, serverSeats4, type RoomMode, type ActiveRoom, type StartInfo, type RoomInfo, type PreviewInfo, type ChatMsg, type RoomCard } from './online';
 import { josa } from './josa';
+import { runShowdown } from './ps-ui';
+declare const __DEV_BUILD__: boolean;
+const DEV_UI = typeof __DEV_BUILD__ !== 'undefined' && __DEV_BUILD__;
 import { OnlinePick } from './ui/online-pick';
 import { randomTeam, type PSet } from './sets';
 import { loadSettings, loadRecords, updateRecords } from './store';
@@ -309,7 +312,7 @@ const statusKo = (c: RoomCard) => c.status === 'battle' ? '대전 중' : c.playe
 function TrainerImg({ sprite, size = 40 }: { sprite: string; size?: number }) {
 	return <img class="lb-tr" src={SPRITE_URL(splitSprite(sprite)[0])} onError={trainerImgError} alt="" style={{ width: size + 'px', height: size + 'px' }} />;
 }
-type LobbyAction = { create: true } | { room: RoomCard } | { code: true } | { random: true } | { resume: ActiveRoom } | typeof BACK;
+type LobbyAction = { ps: true } | { create: true } | { room: RoomCard } | { code: true } | { random: true } | { resume: ActiveRoom } | typeof BACK;
 function LobbyScreen({ done }: { done: (a: LobbyAction) => void }) {
 	const [rooms, setRooms] = useState<RoomCard[] | null>(null);
 	const [ok, setOk] = useState(true);
@@ -324,6 +327,7 @@ function LobbyScreen({ done }: { done: (a: LobbyAction) => void }) {
 			<button class="btn" onClick={() => done({ code: true })}>🔑 코드로 들어가기</button>
 			<button class="btn" disabled={busy} onClick={refresh}>{busy ? '불러오는 중…' : '↻ 새로 고침'}</button>
 		</div>
+		{DEV_UI && <button class="btn ps-enter" onClick={() => done({ ps: true })}>🌐 쇼다운 서버에서 대전 <small>시험판 · 개발자 빌드 전용</small></button>}
 		{active && <div class="lb-resume">
 			<span><b>진행 중이던 대전이 있어요</b><small>{active.label} · 상대 {active.opp}</small></span>
 			<button class="btn small primary" onClick={() => done({ resume: active })}>돌아가기</button>
@@ -589,7 +593,8 @@ export async function runOnline() {
 		const a = await ask<LobbyAction>(r => <LobbyScreen done={r} />);
 		if (a === BACK) return;
 		try {
-			if ('create' in a) {
+			if ('ps' in a) await runShowdown();
+			else if ('create' in a) {
 				const o = await ask<CreateOpts | typeof BACK>(r => <CreateRoom done={r} />);
 				if (o === BACK) continue;
 				await enterRoom(newRoomCode(), undefined, o);

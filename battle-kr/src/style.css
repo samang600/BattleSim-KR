@@ -4227,3 +4227,16 @@ button.cp-ch { width: 100%; font: inherit; color: inherit; text-align: left; cur
 .ai-set .mv { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 6px; font-size: 13px; } .ai-set .mv span { background: rgba(0,0,0,.3); padding: 3px 6px; }
 .ai-set small { color: var(--grey); font-size: 12px; }
 .ai-row { display: flex; gap: 6px; margin: 6px 3px 0; } .ai-row .btn { flex: 1; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+
+/* 쇼다운 서버 접속 (시험판 · 개발자 빌드 전용) */
+.ps-enter { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; margin: 6px 0; gap: 2px; }
+.ps-enter small { font-size: 11px; opacity: .8; }
+.ps-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; padding: 10px; background: var(--panel, #fff); border: 2px solid #2a3442; }
+.ps-box.col { flex-direction: column; align-items: stretch; }
+.ps-box label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.ps-box input { font: inherit; padding: 8px; border: 2px solid #2a3442; border-radius: 0; min-width: 0; }
+.ps-fmts { display: grid; gap: 6px; }
+.ps-fmt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.ps-fmt small { font-size: 11px; opacity: .8; }
+.ps-fmt.on { outline: 2px solid #e8a020; outline-offset: -4px; }
+.ps-wait { margin: 4px 0; text-align: center; }

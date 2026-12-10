@@ -183,6 +183,7 @@ export function BattleView({ setup, onEnd: onEnd0 }: { setup: BattleSetup; onEnd
 	// 시나리오: 끝날 때 내 팀의 남은 HP·PP 를 돌려줌
 	const onEnd = (r: BattleResult) => { try { const s: any = sessionRef.current; if (setup.story?.onFinal && s?.p1Final) setup.story.onFinal(s.p1Final()); } catch { /* 상태를 못 읽어도 배틀은 끝냄 */ } onEnd0(r); };
 	const settings = useRef(loadSettings()).current;
+	const psRemote = !!(setup.online as any)?.psRemote;   // 쇼다운 서버 배틀(시험판): 내 엔진 없이 서버 기록만으로 그림
 	const sessionRef = useRef<Session | null>(null);
 	const textRef = useRef<KoreanText | null>(null);
 	const sceneRef = useRef<Scene>({
@@ -1043,7 +1044,7 @@ function typeTint(type: string) {
 			setPhase('ended');
 			const win = s.winner === setup.p1.name;
 			if (!setup.noRecord) updateRecords(r => { r.battles++; if (win) r.wins++; });
-			emitBattleEnd(setup, s.battle, win);
+			if (!psRemote) emitBattleEnd(setup, s.battle, win);
 			try { setup.onDecided?.(win); } catch {}
 			if (win) playMusic('victory'); else stopMusic();
 			const left = s.battle.p1.pokemon.filter((x: any) => !x.fainted).length;
@@ -1417,7 +1418,7 @@ function typeTint(type: string) {
 	};
 	/** 예상 데미지 비율 문자열 (설정 켜짐 때) */
 	const dmgPreview = (m: any, targetSide: 'p1' | 'p2' = 'p2', slot?: number): string => {
-		if (!settings.damagePreview) return '';
+		if (!settings.damagePreview || psRemote) return '';
 		const b = sessionRef.current?.battle; if (!b) return '';
 		const user = b.p1.active[slotIdx]; if (!user) return '';
 		const targets = slot !== undefined ? [b[targetSide].active[slot]] : b.p2.active.filter((x: any) => x && !x.fainted);
@@ -1545,7 +1546,7 @@ function typeTint(type: string) {
 	/** 지금 상황에서의 실제 위력: 배틀을 복제해 고른 기믹을 적용하고, 기술의 위력 계산(웨더볼·객기·병상첨병·자이로볼처럼 상황에 따라 바뀌는 것)과
 	 *  위력 보정(테크니션·타입 강화 도구·필드 등)을 엔진 그대로 거친 값. 변화기이거나 못 구하면 0 */
 	const movePower = (moveId: string, moveIdx: number): number => {
-		const b = sessionRef.current?.battle; if (!b) return 0;
+		const b = sessionRef.current?.battle; if (!b || psRemote) return 0;
 		const key = `${b.turn}|${b.p1.activeRequest?.rqid ?? ''}|${slotIdx}|${gimmick}`;
 		const cache = dmgCacheRef.current;
 		if (cache.key !== key) { cache.key = key; cache.res = new Map(); try { cache.ser = State.serializeBattle(b); } catch { cache.ser = null; } }
@@ -1754,7 +1755,7 @@ function typeTint(type: string) {
 			return <div class="controls end">
 				<button class="btn primary big" onClick={finish}>계속</button>
 				<button class="btn ghost" onClick={() => setShowLog(true)}>배틀 기록</button>
-				{!setup.replay && !replaySaved && !setup.partner?.remote && <button class="btn ghost" onClick={saveThisReplay}>리플레이 저장</button>}
+				{!setup.replay && !psRemote && !replaySaved && !setup.partner?.remote && <button class="btn ghost" onClick={saveThisReplay}>리플레이 저장</button>}
 			</div>;
 		}
 		if (phase !== 'input' || !req) {
@@ -2035,7 +2036,7 @@ function typeTint(type: string) {
 			<div class={'weather-ov ' + (scene.weather || '')} />
 			<div class={'weather-ov terrain-ov ' + [...scene.pseudo].join(' ')} />
 			<div class="anim-bg-layer" ref={animBgRef} />
-			{setup.online && phase !== 'ended' && <button class="emote-btn" onClick={e => { e.stopPropagation(); setEmoteOpen(o => !o); }} aria-label="한마디">
+			{setup.online && !psRemote && phase !== 'ended' && <button class="emote-btn" onClick={e => { e.stopPropagation(); setEmoteOpen(o => !o); }} aria-label="한마디">
 				<svg viewBox="0 0 14 12" width="28" height="24" shape-rendering="crispEdges"><path d="M1 0h12v1h1v7h-1v1H6v1H5v1H4v1H3V9H1V8H0V1h1z" fill="#10182a" /><path d="M1 1h12v7H5v1H4v1V8H1z" fill="#fff" /><path d="M3 4h2v2H3zM6 4h2v2H6zM9 4h2v2H9z" fill="#10182a" /></svg>
 			</button>}
 			{(['p2', 'p1'] as const).map(w => emote[w] ? <div class={'emote-bub ' + (w === 'p1' ? 'own' : 'foe')} key={emote[w]!.key}><small>{w === 'p1' ? setup.p1.name : setup.p2.name}</small>{EMOTES[emote[w]!.id] || '…'}</div> : null)}

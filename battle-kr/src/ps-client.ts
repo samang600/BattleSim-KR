@@ -1,0 +1,360 @@
+/** 시험판(개발자 빌드 전용): 포켓몬 쇼다운 본 서버에 접속하는 클라이언트.
+ *  배틀 계산은 서버가 하고, 앱은 서버가 보내는 배틀 기록(프로토콜 줄)과 선택 요청만 받아 화면에 그린다.
+ *  — 접속: 웹소켓(sim3.psim.us). 로그인: 쇼다운 로그인 서버가 다른 사이트의 요청(CORS)을 받지 않아 우리 서버(`/ps-login`)가 그대로 전달만 함(비밀번호는 저장·기록하지 않음).
+ *  — 배틀 화면(ui/battle.tsx)은 원래 내 엔진의 Battle 객체를 들여다보므로, 서버가 알려 준 것만으로 채운 대역(`battle`)을 내놓는다. 예상 데미지처럼 상대 정보가 필요한 계산은 꺼 둠 */
+import { Dex } from '../../sim/dex';
+import { httpUrl } from './online';
+import { toID, speciesKo } from './data';
+
+const PS_WS = 'wss://sim3.psim.us/showdown/websocket';
+const wsUrl = () => { try { return localStorage.getItem('pkbkr-ps-server') || PS_WS; } catch { return PS_WS; } };
+
+export const PS_FORMATS: { id: string; name: string; sub: string; doubles: boolean }[] = [
+	{ id: 'gen9unratedrandombattle', name: '랜덤배틀 (연습)', sub: '레이팅 없음 · 싱글', doubles: false },
+	{ id: 'gen9randombattle', name: '랜덤배틀 (래더)', sub: '레이팅 있음 · 싱글', doubles: false },
+	{ id: 'gen9randomdoublesbattle', name: '랜덤 더블배틀 (래더)', sub: '레이팅 있음 · 더블', doubles: true },
+];
+
+type Side = 'p1' | 'p2';
+const other = (s: Side): Side => s === 'p1' ? 'p2' : 'p1';
+/** 내가 서버의 p2 일 때: 화면은 늘 내가 p1 이라 진영 표시를 뒤집음 */
+const swapTok = (s: string) => s.replace(/\bp([12])([a-d]?)(?=[:|]|$)/g, (_m, d, slot) => `p${d === '1' ? '2' : '1'}${slot}`);
+const swapReq = (req: any) => req && JSON.parse(JSON.stringify(req).replace(/"p([12])([a-d]?): /g, (_m, d, slot) => `"p${d === '1' ? '2' : '1'}${slot}: `).replace(/"id":"p([12])"/g, (_m, d) => `"id":"p${d === '1' ? '2' : '1'}"`));
+
+/** 화면에 넘기지 않는 줄 (방·채팅·시간 알림 등) */
+const SKIP = new Set(['init', 'title', 'j', 'J', 'join', 'l', 'L', 'leave', 'n', 'N', 'c', 'c:', 'chat', 'raw', 'html', 'uhtml', 'uhtmlchange', 'inactive', 'inactiveoff', 't:', 'request', 'error',
+	'rated', 'deinit', 'noinit', 'bigerror', 'debug', 'unlink', 'hidelines', 'expire', 'askreg', 'tempnotify', 'tempnotifyoff', 'notify', 'sentchoice', 'popup', 'pm']);
+
+export class PSClient {
+	ws: WebSocket | null = null;
+	name = '';
+	loggedIn = false;
+	challstr = '';
+	/** 상태가 바뀔 때 (연결·이름·찾기) 화면을 다시 그리게 */
+	onChange: (() => void) | null = null;
+	onPopup: ((msg: string) => void) | null = null;
+	onBattle: ((b: PSBattle) => void) | null = null;
+	state: 'off' | 'connecting' | 'on' | 'closed' = 'off';
+	searching = '';
+	battles = new Map<string, PSBattle>();
+	private challWait: (() => void)[] = [];
+
+	connect() {
+		if (this.ws) return;
+		this.state = 'connecting';
+		const ws = this.ws = new WebSocket(wsUrl());
+		ws.onopen = () => { this.state = 'on'; this.onChange?.(); };
+		ws.onclose = () => {
+			if (this.ws !== ws) return;
+			this.ws = null; this.state = 'closed'; this.loggedIn = false; this.searching = '';
+			for (const b of this.battles.values()) b.dropped();
+			this.onChange?.();
+		};
+		ws.onmessage = ev => { try { this.receive(String(ev.data)); } catch (e) { console.error('쇼다운 서버 메시지 처리 오류', e); } };
+	}
+	close() { const ws = this.ws; this.ws = null; this.state = 'off'; this.loggedIn = false; this.searching = ''; try { ws?.close(); } catch {} }
+	send(room: string, text: string) { try { this.ws?.send(`${room}|${text}`); } catch {} }
+
+	private receive(data: string) {
+		let room = '';
+		let lines = data.split('\n');
+		if (lines[0].startsWith('>')) { room = lines[0].slice(1); lines = lines.slice(1); }
+		if (room.startsWith('battle-')) {
+			let b = this.battles.get(room);
+			if (!b) {
+				if (!lines.some(l => l.startsWith('|init|battle'))) return;
+				b = new PSBattle(this, room);
+				this.battles.set(room, b);
+				this.searching = '';
+				this.onBattle?.(b);
+				this.onChange?.();
+			}
+			b.receive(lines);
+			return;
+		}
+		for (const line of lines) {
+			const p = line.split('|');
+			switch (p[1]) {
+			case 'challstr': this.challstr = p.slice(2).join('|'); this.challWait.splice(0).forEach(f => f()); break;
+			case 'updateuser': {
+				// 이름 앞의 기호(‽ 잠김·! 등)는 떼고, 뒤의 @상태 도 뗌
+				this.name = (p[2] || '').trim().replace(/^[^A-Za-z0-9가-힣]+/, '').replace(/@.*$/, '');
+				this.loggedIn = p[3] === '1';
+				this.onChange?.();
+				break;
+			}
+			case 'updatesearch': { try { const s = JSON.parse(p.slice(2).join('|')); this.searching = (s.searching || [])[0] || ''; this.onChange?.(); } catch {} break; }
+			case 'nametaken': this.onPopup?.(p[3] || '그 이름은 쓸 수 없어요'); break;
+			case 'popup': this.onPopup?.(p.slice(2).join('|').replace(/\|\|/g, '\n')); break;
+			}
+		}
+	}
+
+	private waitChall(): Promise<void> {
+		if (this.challstr) return Promise.resolve();
+		return new Promise((res, rej) => { this.challWait.push(res); setTimeout(() => rej(new Error('서버에서 답이 없어요')), 12000); });
+	}
+	/** 이름 정하기. 비밀번호가 있으면 등록된 계정으로, 없으면 등록 안 된 이름으로(이미 등록된 이름이면 실패) */
+	async login(name: string, pass: string): Promise<void> {
+		this.connect();
+		await this.waitChall();
+		const res = await fetch(httpUrl('/ps-login'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, pass, challstr: this.challstr }) });
+		const out = await res.json().catch(() => ({} as any));
+		if (!res.ok || !out.assertion) throw new Error(out.error || '로그인하지 못했어요');
+		const done = new Promise<void>((ok, fail) => {
+			const prev = this.onChange, t = setTimeout(() => { this.onChange = prev; fail(new Error('서버가 이름을 받아 주지 않았어요')); }, 10000);
+			this.onChange = () => { prev?.(); if (this.loggedIn && toID(this.name) === toID(name)) { clearTimeout(t); this.onChange = prev; ok(); } };
+		});
+		this.send('', `/trn ${name},0,${out.assertion}`);
+		await done;
+	}
+	search(format: string) { this.send('', '/utm null'); this.send('', `/search ${format}`); this.searching = format; this.onChange?.(); }
+	cancelSearch() { this.send('', '/cancelsearch'); this.searching = ''; this.onChange?.(); }
+}
+
+/** 서버의 배틀 방 하나. 배틀 화면이 온라인 세션(RemoteSession)에게 기대하는 것과 같은 모양 */
+export class PSBattle {
+	/** 배틀 화면이 서버 배틀임을 알아보는 표시 (내 엔진이 없음 → 예상 데미지·전적 기록을 건너뜀) */
+	psRemote = true;
+	simpleClock = true;
+	onLines: ((lines: string[]) => void) | null = null;
+	onDesync: ((msg: string) => void) | null = null;
+	onCatchUp: ((lines: string[]) => void) | null = null;
+	onEmote: ((who: 'p1' | 'p2', id: number) => void) | null = null;
+	backlog: string[] = [];
+	log: [Side, string][] = [];
+	info: any = {};
+	ended = false;
+	winner = '';
+	lastError = '';
+	seed: [number, number, number, number] = [0, 0, 0, 0];
+	rule = { id: 'max' };
+	record = { p1: [] as string[], p2: [] as string[] };
+	p1Request: any = null;
+	mySide: Side | null = null;
+	/** 서버 기준 진영별 이름 */
+	names: { [k in Side]: string } = { p1: '', p2: '' };
+	format = '';
+	doubles = false;
+	battle: any;
+	private buf: string[] = [];        // 화면이 뜨기 전까지 받은 줄 (서버 기준 그대로)
+	private started = false;
+	private lastReq: any = null;
+	private poke: any = null;
+	private readyFns: (() => void)[] = [];
+	private timeLeft = 150000;
+	private turnStart = 0;
+	private own = new Map<string, any>();
+	private foe = new Map<string, any>();
+	private dex: any;
+
+	constructor(public client: PSClient, public room: string) {
+		this.format = room.split('-')[1] || '';
+		this.doubles = /doubles/.test(this.format);
+		this.dex = Dex.mod('gen9');
+		const side = (id: Side) => ({ id, name: '', active: [] as any[], pokemon: [] as any[], sideConditions: {} as any, activeRequest: null as any });
+		const b: any = this.battle = {
+			dex: this.dex, turn: 0, p1: side('p1'), p2: side('p2'), gen: 9,
+			field: { weather: '', terrain: '', weatherState: { id: '' }, terrainState: { id: '' }, pseudoWeather: {} as any, effectiveWeather: () => b.field.weather },
+			ruleTable: { has: () => false },
+		};
+		b.sides = [b.p1, b.p2];
+	}
+
+	/** 첫 선택 요청(내 팀)과 두 사람 이름이 올 때까지 */
+	ready(): Promise<void> {
+		if (this.isReady()) return Promise.resolve();
+		return new Promise(res => this.readyFns.push(res));
+	}
+	private isReady() { return !!this.mySide && !!this.names.p1 && !!this.names.p2 && !!this.p1Request?.side; }
+	get myName() { return this.mySide ? this.names[this.mySide] : this.client.name; }
+	get oppName() { return this.mySide ? this.names[other(this.mySide)] : ''; }
+	private get flip() { return this.mySide === 'p2'; }
+	/** 내 팀 (배틀 화면의 setup.p1.team 용) */
+	myTeam(): any[] {
+		return (this.p1Request?.side?.pokemon || []).map((p: any) => {
+			const [sp, ...rest] = String(p.details).split(', ');
+			const lv = rest.find(x => /^L\d+$/.test(x));
+			return { name: String(p.ident).replace(/^p\d[a-d]?: /, ''), species: sp, item: this.dex.items.get(p.item).name || '', ability: this.dex.abilities.get(p.baseAbility || p.ability).name || '',
+				moves: (p.moves || []).map((m: string) => this.dex.moves.get(m).name || m), nature: 'Serious', evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+				level: lv ? +lv.slice(1) : 100, gender: rest.includes('M') ? 'M' : rest.includes('F') ? 'F' : '', shiny: rest.includes('shiny'), teraType: p.teraType || undefined };
+		});
+	}
+
+	receive(lines: string[]) {
+		const out: string[] = [];
+		for (const line of lines) {
+			if (!line) continue;
+			const p = line.split('|'), cmd = p[1];
+			if (cmd === 'request') { if (p[2]) this.setRequest(JSON.parse(p.slice(2).join('|'))); continue; }
+			if (cmd === 'error') {
+				// 고를 수 없는 선택: 같은 요청으로 다시 고르게 함
+				this.lastError = p.slice(2).join('|');
+				if (/^\[(Invalid|Unavailable) choice\]/.test(this.lastError)) { this.p1Request = this.lastReq; out.push(`|-message|선택할 수 없습니다: ${this.lastError.replace(/^\[.*?\]\s*/, '')}`); }
+				continue;
+			}
+			if (cmd === 'inactive') { const m = /(\d+) sec/.exec(p[2] || ''); if (m && toID(p[2]).startsWith(toID(this.myName))) this.timeLeft = +m[1] * 1000; continue; }
+			if (cmd === 'player' && (p[2] === 'p1' || p[2] === 'p2')) { if (p[3]) this.names[p[2] as Side] = p[3]; else continue; }
+			if (cmd === 'win') { this.ended = true; this.winner = p[2]; this.turnStart = 0; }
+			if (cmd === 'tie') { this.ended = true; this.winner = ''; this.turnStart = 0; }
+			if (SKIP.has(cmd)) continue;
+			out.push(line);
+		}
+		if (!this.started) { this.buf.push(...out); if (this.isReady()) this.readyFns.splice(0).forEach(f => f()); return; }
+		if (out.length) this.deliver(out);
+	}
+	private deliver(raw: string[]) {
+		const lines = (this.flip ? raw.map(swapTok) : raw).map(l => this.ko(l));
+		for (const l of lines) { try { this.track(l); } catch {} }
+		clearTimeout(this.poke); this.poke = null;
+		if (this.onLines) this.onLines(lines); else this.backlog.push(...lines);
+	}
+	private setRequest(req: any) {
+		if (!this.mySide && req.side?.id) this.mySide = req.side.id;
+		const r = this.flip ? swapReq(req) : req;
+		for (const pk of r.side?.pokemon || []) pk.ident = this.ko(pk.ident);
+		this.lastReq = this.p1Request = r;
+		this.battle.p1.activeRequest = r;
+		try { this.syncOwn(r); } catch {}
+		if (!this.started) { if (this.isReady()) this.readyFns.splice(0).forEach(f => f()); return; }
+		// 요청만 따로 온 경우(배틀 줄 없이): 화면이 다시 고르기로 넘어가게 빈 줄을 보냄. 줄이 곧 따라오면 그쪽에 맡김
+		clearTimeout(this.poke);
+		this.poke = setTimeout(() => { this.poke = null; if (!this.ended) this.onLines?.([]); }, 350);
+	}
+
+	/** 별명이 없는 포켓몬(이름 = 종 이름)은 한국어 이름으로 보이게 */
+	private ko(line: string) {
+		return line.replace(/\b(p[12][a-d]?: )([^|\n]+)/g, (m, pre, name) => { const sp = this.dex.species.get(name); const k = sp.exists && sp.name === name ? speciesKo(name) : ''; return k ? pre + k : m; });
+	}
+	/** 배틀 시작 줄 (화면이 뜨기 전에 받아 둔 것 전부) */
+	start(): string[] {
+		this.started = true;
+		const raw = this.buf.splice(0);
+		const lines = (this.flip ? raw.map(swapTok) : raw).map(l => this.ko(l));
+		for (const l of lines) { try { this.track(l); } catch {} }
+		if (this.p1Request) { try { this.syncOwn(this.p1Request); } catch {} }
+		this.client.send(this.room, '/timer on');
+		return lines;
+	}
+	choose(choice: string): string[] | null {
+		if (this.ended) return null;
+		const rq = this.lastReq?.rqid;
+		this.client.send(this.room, `/choose ${choice}${rq ? '|' + rq : ''}`);
+		this.turnStart = 0;
+		this.p1Request = { wait: true, side: this.lastReq?.side };   // 서버가 다음 요청을 줄 때까지 기다림
+		return [];
+	}
+	forfeit(): string[] { this.client.send(this.room, '/forfeit'); return []; }
+	/** 배틀 화면을 떠날 때 방에서도 나감 */
+	leave() { this.client.send('', `/leave ${this.room}`); this.client.battles.delete(this.room); }
+	dropped() { if (this.ended) return; this.ended = true; this.winner = ''; this.onDesync?.('쇼다운 서버와 연결이 끊어졌어요'); }
+	sendEmote() {}
+	beginTurn() { if (!this.turnStart && !this.ended) this.turnStart = Date.now(); }
+	timers() {
+		const used = this.turnStart ? Date.now() - this.turnStart : 0, left = Math.max(0, this.timeLeft - used);
+		return { game: left, mine: left, opp: 0, turn: null as number | null };
+	}
+	/** 시간 초과는 서버가 처리함 */
+	timeout() { return false; }
+
+	// ── 대역 battle 채우기: 화면이 묻는 것(내 포켓몬 능력치·PP, 필드, 나와 있는 포켓몬의 타입 등)만 ──
+	private mon(side: Side, name: string, details: string): any {
+		const [sp, ...rest] = details.split(', ');
+		const species = this.dex.species.get(sp);
+		const lv = rest.find(x => /^L\d+$/.test(x));
+		const m: any = {
+			name, species, baseSpecies: this.dex.species.get(species.baseSpecies), level: lv ? +lv.slice(1) : 100, hp: 100, maxhp: 100, status: '', fainted: false, isActive: false,
+			item: '', ability: '', baseAbility: '', set: { nature: '', evs: {}, ivs: {}, shiny: rest.includes('shiny') }, storedStats: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
+			boosts: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0, accuracy: 0, evasion: 0 }, volatiles: {}, terastallized: '', teraType: '', hpType: '', illusion: null,
+			moveSlots: [] as any[], baseMoveSlots: [] as any[], side: this.battle[side],
+			getTypes: () => m.terastallized ? [m.terastallized] : m.species.types.slice(), getItem: () => this.dex.items.get(m.item), hasAbility: (a: string) => toID(m.ability) === toID(a),
+		};
+		return m;
+	}
+	private cond(m: any, c: string) {
+		const [hp, st] = String(c).split(' ');
+		if (hp === '0' || st === 'fnt') { m.hp = 0; m.fainted = true; m.status = ''; return; }
+		const [a, b] = hp.split('/');
+		m.hp = +a; if (b) m.maxhp = +b;
+		m.status = st || '';
+	}
+	/** 선택 요청의 내 팀 → p1.pokemon (요청 순서 = 화면의 교체 목록 순서) */
+	private syncOwn(req: any) {
+		const list: any[] = req?.side?.pokemon; if (!list) return;
+		const act: any[] = req.active || [];
+		const b = this.battle;
+		b.p1.name = this.myName;
+		b.p1.pokemon = list.map((p: any, i: number) => {
+			const name = String(p.ident).replace(/^p\d[a-d]?: /, '');
+			let m = this.own.get(name);
+			if (!m) { m = this.mon('p1', name, p.details); this.own.set(name, m); }
+			m.species = this.dex.species.get(String(p.details).split(', ')[0]);
+			this.cond(m, p.condition);
+			m.fainted = /fnt$/.test(p.condition); m.isActive = !!p.active;
+			m.item = p.item || ''; m.ability = p.ability || p.baseAbility || ''; m.baseAbility = p.baseAbility || p.ability || '';
+			m.storedStats = { ...p.stats }; m.teraType = p.teraType || ''; m.terastallized = p.terastallized || '';
+			const live: any[] = p.active && act[i]?.moves || [];
+			m.pp ||= {};
+			m.baseMoveSlots = m.moveSlots = (p.moves || []).map((id: string) => {
+				const mv = this.dex.moves.get(id), max = mv.noPPBoosts ? mv.pp : Math.floor((mv.pp || 1) * 8 / 5);
+				const lm = live.find(x => x.id === id);
+				if (lm && lm.maxpp) m.pp[id] = lm.pp;
+				return { id: mv.id || id, move: mv.name, pp: m.pp[id] ?? max, maxpp: lm?.maxpp || max };
+			});
+			if (p.active && act[i]) { m.canMegaEvo = act[i].canMegaEvo; m.canMegaEvoX = act[i].canMegaEvoX; m.canMegaEvoY = act[i].canMegaEvoY; }
+			return m;
+		});
+	}
+	private at(ident: string): { side: Side; slot: number; name: string; m: any } | null {
+		const x = /^(p[12])([a-d])?: (.*)$/.exec(ident || ''); if (!x) return null;
+		const side = x[1] as Side, slot = x[2] ? x[2].charCodeAt(0) - 97 : -1, name = x[3];
+		const m = side === 'p1' ? this.own.get(name) : this.foe.get(name);
+		return { side, slot, name, m };
+	}
+	private track(line: string) {
+		const p = line.split('|'), cmd = p[1], b = this.battle;
+		const fromId = (s: string) => toID(String(s || '').replace(/^(move|ability|item): /, ''));
+		switch (cmd) {
+		case 'turn': b.turn = +p[2] || b.turn; break;
+		case 'player': if (p[2] === 'p1' || p[2] === 'p2') b[p[2]].name = p[3]; break;
+		case 'switch': case 'drag': case 'replace': {
+			const a = this.at(p[2]); if (!a || a.slot < 0) break;
+			let m = a.m;
+			if (!m) { m = this.mon(a.side, a.name, p[3]); (a.side === 'p1' ? this.own : this.foe).set(a.name, m); if (a.side === 'p2') b.p2.pokemon.push(m); }
+			m.species = this.dex.species.get(p[3].split(', ')[0]);
+			if (p[4]) this.cond(m, p[4]);
+			const prev = b[a.side].active[a.slot];
+			if (prev && prev !== m) { prev.isActive = false; prev.volatiles = {}; for (const k in prev.boosts) prev.boosts[k] = 0; }
+			m.isActive = true;
+			b[a.side].active[a.slot] = m;
+			break;
+		}
+		case 'detailschange': case '-formechange': { const a = this.at(p[2]); if (a?.m) a.m.species = this.dex.species.get(p[3].split(', ')[0]); break; }
+		case 'faint': { const a = this.at(p[2]); if (a?.m) { a.m.fainted = true; a.m.hp = 0; a.m.status = ''; } break; }
+		case '-damage': case '-heal': case '-sethp': { const a = this.at(p[2]); if (a?.m && p[3]) this.cond(a.m, p[3]); break; }
+		case '-status': { const a = this.at(p[2]); if (a?.m) a.m.status = p[3]; break; }
+		case '-curestatus': { const a = this.at(p[2]); if (a?.m) a.m.status = ''; break; }
+		case '-boost': case '-unboost': { const a = this.at(p[2]); if (a?.m) a.m.boosts[p[3]] = Math.max(-6, Math.min(6, (a.m.boosts[p[3]] || 0) + (cmd === '-boost' ? 1 : -1) * (+p[4] || 0))); break; }
+		case '-setboost': { const a = this.at(p[2]); if (a?.m) a.m.boosts[p[3]] = +p[4] || 0; break; }
+		case '-clearboost': { const a = this.at(p[2]); if (a?.m) for (const k in a.m.boosts) a.m.boosts[k] = 0; break; }
+		case '-clearallboost': for (const s of ['p1', 'p2'] as const) for (const m of b[s].active) if (m) for (const k in m.boosts) m.boosts[k] = 0; break;
+		case '-terastallize': { const a = this.at(p[2]); if (a?.m) a.m.terastallized = p[3]; break; }
+		case '-item': { const a = this.at(p[2]); if (a?.m) a.m.item = toID(p[3]); break; }
+		case '-enditem': { const a = this.at(p[2]); if (a?.m) a.m.item = ''; break; }
+		case '-ability': { const a = this.at(p[2]); if (a?.m) a.m.ability = toID(p[3]); break; }
+		case '-start': { const a = this.at(p[2]); if (a?.m) a.m.volatiles[fromId(p[3])] = { id: fromId(p[3]) }; break; }
+		case '-end': { const a = this.at(p[2]); if (a?.m) delete a.m.volatiles[fromId(p[3])]; break; }
+		case '-weather': { const id = p[2] === 'none' ? '' : toID(p[2]); b.field.weather = id; b.field.weatherState = { id }; break; }
+		case '-fieldstart': { const id = fromId(p[2]); if (id.endsWith('terrain')) { b.field.terrain = id; b.field.terrainState = { id }; } else b.field.pseudoWeather[id] = { id }; break; }
+		case '-fieldend': { const id = fromId(p[2]); if (id.endsWith('terrain')) { b.field.terrain = ''; b.field.terrainState = { id: '' }; } else delete b.field.pseudoWeather[id]; break; }
+		case '-sidestart': { const s = b[p[2].slice(0, 2)]; const id = fromId(p[3]); if (s) { const c = s.sideConditions[id] ||= { id, layers: 0 }; c.layers++; } break; }
+		case '-sideend': { const s = b[p[2].slice(0, 2)]; if (s) delete s.sideConditions[fromId(p[3])]; break; }
+		case 'move': {
+			// 내 포켓몬의 PP: 다음 요청이 올 때까지의 어림값 (요청이 오면 정확한 값으로 바뀜)
+			const a = this.at(p[2]); const id = toID(p[3]);
+			if (a?.m && a.side === 'p1' && a.m.pp && a.m.pp[id] > 0 && !/\[from\]/.test(line)) a.m.pp[id]--;
+			break;
+		}
+		}
+	}
+}
