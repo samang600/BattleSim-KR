@@ -26,9 +26,9 @@ function speciesOfSprite(sid: string) {
 	return sid;
 }
 
-export function UserSpritesModal({ onClose }: { onClose: () => void }) {
+export function UserSpritesModal({ onClose, initial }: { onClose: () => void; /** 처음부터 이 포켓몬의 그림 창으로 */ initial?: string }) {
 	const [q, setQ] = useState('');
-	const [sel, setSel] = useState<string | null>(null);
+	const [sel, setSel] = useState<string | null>(initial || null);
 	const [, force] = useState(0);
 	const [busy, setBusy] = useState('');
 	/** 오래 걸리는 작업: 진행 문구를 보이고 끝나면 알림 */

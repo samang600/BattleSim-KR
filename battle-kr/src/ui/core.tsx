@@ -205,7 +205,7 @@ const CUSTOM_ANIM: Record<string, string> = typeof __CUSTOM_ANIM__ === 'object' 
 function spriteCandidates(species: string, id: string, back: boolean, shiny: boolean, useAnim: boolean, gen: Gen): string[] {
 	const b = back ? '-back' : '', sh = shiny ? '-shiny' : '';
 	// 사용자가 넣은 그림: 정지 도트 그림이면 가장 먼저, 3D 그림 설정이면 다른 그림을 못 받을 때(이름 카드 대신)
-	const fk = /^fakemon\d+$/.test(id);   // 커스텀 포켓몬에 넣은 그림: 뒷모습·색이 다른 모습이 없으면 앞모습, 그림 설정과 관계없이 그 그림
+	const fk = /^(fakemon|custommega)\d+$/.test(id);   // 커스텀 포켓몬에 넣은 그림: 뒷모습·색이 다른 모습이 없으면 앞모습, 그림 설정과 관계없이 그 그림
 	// 앞·뒤를 따로 넣을 수 있음: 그쪽 그림이 없으면 — 뒷모습은 앞모습 그림, 앞모습은 빌린 포켓몬의 모습
 	const user = (getUserSprite(userSpriteKey(id, back, shiny)) || (fk ? getUserSprite(userSpriteKey(id, back, false)) || (back ? getUserSprite(id) : null) : null))?.src;
 	if (fk && user) return [user];
@@ -277,7 +277,7 @@ export function pokeIconNum(species: string): number {
 	const id = toID(shownSpecies(species)), idx = (ICON_INDEX as any).idx as { [k: string]: number };
 	if (idx[id]) return idx[id];
 	const sp = RAW.species[id];
-	if ((sp as any)?.fk) return pokeIconNum((sp as any).look);   // 커스텀 포켓몬: 기준 포켓몬의 아이콘
+	if ((sp as any)?.fk || (sp as any)?.cm) return pokeIconNum((sp as any).look);   // 커스텀 포켓몬: 기준 포켓몬의 아이콘
 	const base = sp?.base ? toID(sp.base) : '';
 	if (base && idx[base]) return idx[base];
 	const num = sp?.num || 0;

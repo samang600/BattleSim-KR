@@ -1,7 +1,7 @@
 /** 시뮬레이터(Battle) 를 감싸 플레이어(p1) ↔ AI(p2) 대전을 진행 */
 import { Battle } from '../../sim/battle';
 import { Dex } from '../../sim/dex';
-import { FAKEMON_DEX, CUSTOM_ABILITIES, CUSTOM_MOVES } from './ps/registry';
+import { FAKEMON_DEX, CUSTOM_ABILITIES, CUSTOM_MOVES, CMEGA_DEX, CMEGA_ITEMS } from './ps/registry';
 import type { PokemonSet } from '../../sim/teams';
 import { chooseAI } from './ai';
 import { loadSettings } from './store';
@@ -90,6 +90,12 @@ export class Session {
 			const P = d.dataCache?.Pokedex; if (!P) continue;
 			for (const id of Object.keys(P)) if (/^fakemon\d+$/.test(id) && !FAKEMON_DEX[id]) { delete P[id]; d.species.speciesCache.delete(id); }
 			for (const id in FAKEMON_DEX) { P[id] = FAKEMON_DEX[id]; d.species.speciesCache.delete(id); }
+			// 커스텀 메가진화: 메가 모습(도감)·메가스톤(도구)
+			for (const id of Object.keys(P)) if (/^custommega\d+$/.test(id) && !CMEGA_DEX[id]) { delete P[id]; d.species.speciesCache.delete(id); }
+			for (const id in CMEGA_DEX) { P[id] = CMEGA_DEX[id]; d.species.speciesCache.delete(id); }
+			const IT = d.dataCache?.Items;
+			if (IT) { for (const id of Object.keys(IT)) if (/^customstone\d+$/.test(id) && !CMEGA_ITEMS[id]) { delete IT[id]; d.items.itemCache.delete(id); }
+				for (const id in CMEGA_ITEMS) { IT[id] = CMEGA_ITEMS[id]; d.items.itemCache.delete(id); } }
 			// 커스텀 특성도 같은 식으로
 			const AB = d.dataCache?.Abilities;
 			if (AB) { for (const id of Object.keys(AB)) if (/^customability\d+$/.test(id) && !CUSTOM_ABILITIES[id]) { delete AB[id]; d.abilities.abilityCache.delete(id); }

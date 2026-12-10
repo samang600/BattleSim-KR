@@ -2,7 +2,8 @@
 import { loadSettings } from './store';
 import { speciesAllowed, megaStoneAllowed, itemAllowed, dataRuleOr, legendCap, type BattleRule } from './rules';
 import { Teams } from '../../sim/teams';
-import { fixedTera, RAW, speciesData, learnset, moveData, toID, bst, speciesKo, nickKo, megaStonesFor, zCrystalForType, type Gen, type StatID } from './data';
+import { fixedTera, RAW, speciesData, learnset, moveData, toID, bst, speciesKo, nickKo, megaStonesFor, zCrystalForType, type Gen, type StatID , CUSTOM_AI } from './data';
+import { fakemonAISet, FK_TEAM_RATE } from './fakemon';
 import FACTORY_SETS from '../../data/random-battles/gen9/factory-sets.json';
 import { smogonSet, synergyPick, megaTemplate, megaShare } from './smogon';
 
@@ -233,6 +234,8 @@ function fillMoves<T extends PSet>(out: T, gen: Gen): T {
 }
 export function randomSetFor(speciesId: string, gen: Gen, level = 50, doubles = false, quality = 0.5): PSet {
 	const id = toID(speciesId);
+	// 커스텀 포켓몬: 만든 사람이 정해 둔 AI용 세트 그대로
+	if ((RAW.species[id] as any)?.fk) { const fs = fakemonAISet(id); if (fs) { fs.level = level; if (!fs.ivs) fs.ivs = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }; return fs as PSet; } }
 	// Smogon 사용률 통계가 있으면 실전형 세트 (quality 가 높을수록 자주 쓰는 구성)
 	const sm = smogonSet(id, gen, level, doubles, quality);
 	if (sm && sm.moves.length) { sm.name = nickKo(id); if ((RAW.items as any)[sm.item]?.mega) fitSetToMega(sm, sm.item, gen, doubles, quality); return fillMoves(fixChoiceSet(sm, gen), gen); }
@@ -341,7 +344,9 @@ export function speciesPool(o: PoolOptions): string[] {
 	const rule = dataRuleOr(loadSettings().battleRule);
 	for (const id in RAW.species) {
 		const s = speciesData(id, o.gen);
-		if (!s || !RAW.species[id].g[o.gen] || (RAW.species[id] as any).fk) continue;
+		if (!s || !RAW.species[id].g[o.gen] || (RAW.species[id] as any).cm) continue;
+		// 커스텀 포켓몬: 「일반 트레이너가 사용」을 켠 것만, 치트 팀으로 도전하는 동안에만
+		if ((RAW.species[id] as any).fk && !(CUSTOM_AI && (RAW.species[id] as any).ai)) continue;
 		// stage 'nfe': 진화 전·중간 진화만 (쉬움 난이도 초반), 아니면 최종 진화만
 		// 성능이 좋은 미진화체(종족값 450 이상, 진화의휘석으로 자주 쓰이는 것)는 최종 진화와 함께 나옴
 		if ((o.stage === 'nfe' ? s.fe : !s.fe && (o.noStrongNfe || !strongNfe(id, o.gen))) || s.bo || (o.noBan ? id === 'eternatuseternamax' : BANNED_POOL.has(id)) || o.exclude?.has(id)) continue;
@@ -383,6 +388,9 @@ export function randomTeam(o: PoolOptions & { size: number; level?: number; ivs?
 	/** 0~1: 높을수록 Smogon 통계상 흔한(검증된) 세트와 자주 같이 쓰는 동료로 팀을 짬 (기본 0.5) */ quality?: number }): PSet[] {
 	const quality = o.quality ?? 0.5;
 	const pool = rng.shuffle(speciesPool(o));
+	// 일반 상대도 쓰게 한 커스텀 포켓몬: 수백 마리 사이에 묻히지 않게, 조건에 맞는 것이 있으면 팀 셋 중 하나꼴로 한 마리를 먼저 넣음
+	const fks = pool.filter(id => (RAW.species[id] as any).fk);
+	if (fks.length && Math.random() < FK_TEAM_RATE) { const f = rng.pick(fks); pool.splice(pool.indexOf(f), 1); pool.unshift(f); }
 	const picked: string[] = [...(o.must || [])];
 	const usedBase = new Set(picked.map(id => speciesData(id, o.gen)?.num));
 	const free = () => new Set(pool.filter(id => !usedBase.has(speciesData(id, o.gen)!.num)));

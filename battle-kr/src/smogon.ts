@@ -91,6 +91,7 @@ export function megaStatsFor(megaId: string, doubles: boolean, rule: BattleRule 
 /** 이 포켓몬이 실전에서 이 메가스톤을 쥐는 정도 (0.15~1). 메가 모습 사용 수 ÷ (기본 모습 + 메가 모습 사용 수) — 통계가 없으면 0.5.
  *  팀에 흔한 포켓몬(한카리아스 등)만 메가진화 담당이 되지 않게 가중치로 쓴다 */
 export function megaShare(stone: string, doubles: boolean, rule: BattleRule = dataRuleOr(loadSettings().battleRule)): number {
+	if ((RAW.items as any)[toID(stone)]?.cm) return 1;   // 커스텀 메가진화: 상대도 쓰게 켜 둔 것이므로 우선
 	const megaName = (RAW.items as any)[toID(stone)]?.mega;
 	const megaId = toID(megaName || ''), base = toID(RAW.species[megaId]?.base || '');
 	const g = isChampions(rule) ? (doubles ? 'cd' : 'cs') : (doubles ? 'd' : 's');

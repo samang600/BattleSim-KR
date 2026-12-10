@@ -180,7 +180,7 @@ export function speciesAllowed(rule: BattleRule, speciesId: string): boolean {
 	if (mythical && rule.mythical === 'no') return false;
 	if (sub && rule.sub === 'no') return false;
 	// 게임 등장 여부는 초전설·환상·준전설(패러독스·울트라비스트 포함)이 아닌 포켓몬에만 (이들은 설정으로 따로 정함)
-	if (rule.avail && !restricted && !mythical && !sub) {
+	if (rule.avail && !restricted && !mythical && !sub && !(s as any).fk) {
 		const av = s.av ?? (s.base ? RAW.species[s.base]?.av : undefined);
 		if (!av?.includes(rule.avail)) return false;
 	}

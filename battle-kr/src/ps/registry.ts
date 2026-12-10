@@ -185,6 +185,19 @@ export function registerFakemon(list: { id: string; name: string; types: string[
 		FAKEMON_DEX[f.id] = P[f.id] = { num: 20001 + i, name: f.name, types: f.types, baseStats: { hp: f.bs[0], atk: f.bs[1], def: f.bs[2], spa: f.bs[3], spd: f.bs[4], spe: f.bs[5] },
 			abilities: { 0: (base_abilities as any).Abilities[f.ability]?.name || 'Pressure' }, heightm: L.heightm, weightkg: L.weightkg, color: L.color, eggGroups: ['Undiscovered'], gen: 9 }; });
 }
+/** 커스텀 메가진화(custom-mega.ts): 메가 모습은 도감에, 메가스톤은 도구 표에 — 대상 포켓몬 이름 그대로를 열쇠로 해서 폼(리전 폼 등)에도 줄 수 있음 */
+export const CMEGA_DEX: { [id: string]: any } = {};
+export const CMEGA_ITEMS: { [id: string]: any } = {};
+export function registerCustomMegas(list: { id: string; name: string; base: string; types: string[]; bs: number[]; ability: string; look: string; stoneId: string; stoneName: string }[]) {
+	const P: any = (base_pokedex as any).Pokedex, I: any = (base_items as any).Items, A: any = (base_abilities as any).Abilities;
+	for (const id of Object.keys(CMEGA_DEX)) { delete CMEGA_DEX[id]; delete P[id]; }
+	for (const id of Object.keys(CMEGA_ITEMS)) { delete CMEGA_ITEMS[id]; delete I[id]; }
+	list.forEach((m, i) => { const L: any = P[m.look.toLowerCase().replace(/[^a-z0-9]/g, '')] || P.ditto;
+		CMEGA_DEX[m.id] = P[m.id] = { num: 21001 + i, name: m.name, baseSpecies: m.base, forme: 'Mega', types: m.types, baseStats: { hp: m.bs[0], atk: m.bs[1], def: m.bs[2], spa: m.bs[3], spd: m.bs[4], spe: m.bs[5] },
+			abilities: { 0: A[m.ability]?.name || 'Pressure' }, heightm: L.heightm, weightkg: L.weightkg, color: L.color, eggGroups: ['Undiscovered'], requiredItem: m.stoneName, gen: 9 };
+		CMEGA_ITEMS[m.stoneId] = I[m.stoneId] = { name: m.stoneName, spritenum: 0, megaStone: { [m.base]: m.name }, itemUser: [m.base], num: 21001 + i, gen: 9,
+			onTakeItem(this: any, item: any, source: any) { return !item.megaStone?.[source.baseSpecies.name] && !item.megaStone?.[source.baseSpecies.baseSpecies]; } }; });
+}
 /** 커스텀 특성(custom-ability.ts)을 엔진 도감에: 기본 특성 표에 넣어 두고, 이미 읽은 도감은 engine.ts 가 배틀 직전에 맞춤 */
 export const CUSTOM_ABILITIES: { [id: string]: any } = {};
 export function registerCustomAbilities(table: { [id: string]: any }) {

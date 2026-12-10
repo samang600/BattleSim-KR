@@ -13,6 +13,10 @@ import { saveCAbilities as __saveCab } from '../src/custom-ability';
 (window as any).__cab = { save: __saveCab };
 import { saveCMoves as __saveCmv } from '../src/custom-move';
 (window as any).__cmv = { save: __saveCmv };
+import { saveCMegas as __saveCmg } from '../src/custom-mega';
+import { saveFakemon as __saveFk } from '../src/fakemon';
+import { setCustomAI as __setCAI, megaStonesFor as __msf } from '../src/data';
+(window as any).__cmg = { save: __saveCmg, saveFk: __saveFk, setAI: __setCAI, stonesFor: __msf };
 (window as any).__tower = towerOpponent;   // scripts/gen-tower-sheet.cjs (배틀타워 상대 표)
 import { setSmogon, aiPickEntry } from '../src/smogon';
 import { rankerTeam, rankerCount, rankerSources } from '../src/pokedb';

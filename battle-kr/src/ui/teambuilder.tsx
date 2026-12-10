@@ -10,7 +10,9 @@ import { loadSettings } from '../store';
 import { loadTeams, saveTeams, upsertTeam, deleteTeam, newId, load, save, type SavedTeam } from '../store';
 import { Screen, Sprite, MiniSprite, TypeBadge, Modal, toast, confirmBox, ItemIcon, CatIcon, dragSort, moved } from './core';
 import { SetCard } from './screens';
-import { loadFakemon, saveFakemon, newFakemon, deleteFakemon, fakemonUses, isFakemon, FAKEMON_MAX, type Fakemon } from '../fakemon';
+import { loadFakemon, saveFakemon, newFakemon, deleteFakemon, fakemonUses, isFakemon, FAKEMON_MAX, FK_SETS, FK_LEGEND_BST, type Fakemon } from '../fakemon';
+import { megasOf, CMEGA_PER, stoneIdOf, type CMega } from '../custom-mega';
+import { CustomHub, CMegaEditor, startCMega } from '../custom-hub';
 import { loadCAbilities, saveCAbilities, newCAbility, newRule, autoDesc, whenText, whatText, effDef, EFFECTS, WHENS, FLAGS, EFFS, CATS, HPS, STATUSES, WEATHERS, TERRAINS, STATS as CSTATS, BATTLE_STATS, CAB_MAX, RULE_MAX, type CAbility, type CRule, type When } from '../custom-ability';
 import { loadCMoves, saveCMoves, newCMove, newMFx, mfxDef, mfxText, autoMoveDesc, tidyMove, MFX, TARGETS, MOVE_FLAGS, CMOVE_MAX, MFX_MAX, type CMove, type MFx } from '../custom-move';
 import { makeUserSprite, putUserSprites, removeUserSprite, getUserSprite } from '../user-sprites';
@@ -193,9 +195,11 @@ export function TeamEditor({ team: initial, onBack }: { team: SavedTeam; onBack:
 	const [exportOpen, setExportOpen] = useState(false);
 	const [importOpen, setImportOpen] = useState(false);
 	const [importText2, setImportText2] = useState('');
+	const [hub, setHub] = useState(false);
 	const commit = (t: SavedTeam) => { setTeam(t); upsertTeam(t); };
 	const g = team.gen;
 
+	if (hub) return <CustomHub tab0="mon" onBack={() => setHub(false)} />;
 	if (adding) {
 		// 치트 팀은 같은 포켓몬을 여러 마리 넣을 수 있음 (배틀 때 이름에 번호가 붙음)
 		return <SpeciesPicker gen={g} cheat={!!team.cheat} exclude={team.cheat ? [] : team.sets.map(s => toID(s.species))} onBack={() => setAdding(false)}
@@ -212,7 +216,7 @@ export function TeamEditor({ team: initial, onBack }: { team: SavedTeam; onBack:
 		<label class="field-label">팀 이름
 			<input value={team.name} onInput={e => commit({ ...team, name: (e.target as HTMLInputElement).value })} />
 		</label>
-		{team.cheat ? <p class="cheat-note">🃏 치트 팀 — 같은 포켓몬 여러 마리 가능, 기술·특성 제한 없음, 능력 포인트 능력마다 최대 32(합계 제한 없음), 레벨 자유. 배틀 모드에서 ‘치트 팀 허용’을 켜야 쓸 수 있고 전적에 남지 않습니다.</p>
+		{team.cheat ? <><p class="cheat-note">🃏 치트 팀 — 같은 포켓몬 여러 마리 가능, 기술·특성 제한 없음, 능력 포인트 능력마다 최대 32(합계 제한 없음), 레벨 자유. 배틀 모드에서 ‘치트 팀 허용’을 켜야 쓸 수 있고 전적에 남지 않습니다.</p><button class="btn hub-open" onClick={() => setHub(true)}>🛠 커스텀 <small class="muted">포켓몬·메가진화·특성·기술 만들기</small></button></>
 			: <><p class="muted">내셔널 도감 · 레벨 50 · 같은 포켓몬은 1마리씩 · 메가스톤·Z크리스탈 사용 가능</p><TeamWarnings sets={team.sets} /></>}
 		<div class="card-list">
 			{team.sets.map((s, i) => <div class="drag-wrap" {...dragSort('tsets', i, (a, b) => commit({ ...team, sets: moved(team.sets, a, b) }))}><SetCard set={s} gen={g} onClick={() => setEditing(i)} /></div>)}
@@ -244,7 +248,7 @@ export function TeamEditor({ team: initial, onBack }: { team: SavedTeam; onBack:
 	</Screen>;
 }
 
-function SpeciesPicker({ gen, exclude, onPick, onBack, cheat, title, pickBo }: { gen: Gen; exclude: string[]; onPick: (id: string) => void; onBack: () => void; /** 치트 팀: 커스텀 포켓몬을 만들고 고를 수 있음 */ cheat?: boolean; title?: string; /** 메가진화 같은 배틀 중 모습도 고를 수 있음 (커스텀 포켓몬의 모습 빌리기) */ pickBo?: boolean }) {
+export function SpeciesPicker({ gen, exclude, onPick, onBack, cheat, title, pickBo }: { gen: Gen; exclude: string[]; onPick: (id: string) => void; onBack: () => void; /** 치트 팀: 커스텀 포켓몬을 만들고 고를 수 있음 */ cheat?: boolean; title?: string; /** 메가진화 같은 배틀 중 모습도 고를 수 있음 (커스텀 포켓몬의 모습 빌리기) */ pickBo?: boolean }) {
 	const [q, setQ] = useState('');
 	const [fk, setFk] = useState<Fakemon | null>(null), [, bump] = useState(0);
 	if (fk) return <FakemonEditor f={fk} onBack={() => { setFk(null); bump(x => x + 1); }} />;
@@ -287,11 +291,25 @@ function SpeciesPicker({ gen, exclude, onPick, onBack, cheat, title, pickBo }: {
 	</Screen>;
 }
 /** 커스텀 포켓몬(페이크몬) 만들기·고치기 — 치트 팀 전용 (fakemon.ts) */
-function FakemonEditor({ f: f0, onBack }: { f: Fakemon; onBack: () => void }) {
+export function FakemonEditor({ f: f0, onBack }: { f: Fakemon; onBack: () => void }) {
 	const isNew = !loadFakemon().some(x => x.id === f0.id);
 	const [f, setF] = useState<Fakemon>(() => JSON.parse(JSON.stringify(f0)));
-	const [pick, setPick] = useState<'look' | 'ab' | null>(null), [, bump] = useState(0);
+	const [pick, setPick] = useState<'look' | 'ab' | 'imp' | null>(null), [, bump] = useState(0);
 	const up = (p: Partial<Fakemon>) => setF({ ...f, ...p });
+	/** AI용 세트: 편집 중인 칸 */
+	const [setIdx, setSetIdx] = useState<number | null>(null);
+	const aiSets: PSet[] = (f.sets || []) as PSet[];
+	/** 지금 내용을 저장 (세트 편집은 저장된 포켓몬이어야 함 — 화면은 그대로) */
+	const persist = (g: Fakemon = f) => { const n = (g.n.trim() || f0.n).slice(0, 12), list = loadFakemon(), i = list.findIndex(x => x.id === g.id), v = { ...g, n, ai: !!g.ai && !!g.sets?.length, bs: g.bs.map(x => Math.max(1, Math.min(255, Math.round(x) || 1))) };
+		if (i >= 0) list[i] = v; else list.push(v); saveFakemon(list); return v; };
+	const setSets = (sets: PSet[], more: Partial<Fakemon> = {}) => { const g = { ...f, ...more, sets, ai: (more.ai ?? f.ai) && sets.length > 0 }; setF(g); return g; };
+	const addSet = (st?: PSet) => { if (aiSets.length >= FK_SETS) { toast(`AI용 세트는 ${FK_SETS}개까지예요`); return; }
+		const g0 = persist();   // 새 포켓몬이면 먼저 저장해야 세트를 만들 수 있음
+		const ns: PSet = st ? { ...JSON.parse(JSON.stringify(st)), name: '' } : newSet(g0.id, 9);
+		const g = setSets([...aiSets, ns]); persist(g); if (!st) setSetIdx(g.sets!.length - 1); else toast('AI용 세트로 가져왔습니다'); };
+	/** 내 치트 팀에 넣어 둔 이 포켓몬의 세트 */
+	const teamSets = loadTeams().flatMap(t => t.sets.filter(x => toID(x.species) === f.id).map(x => ({ t, set: x })));
+	const sameSet = (a: PSet, b: PSet) => a.item === b.item && a.ability === b.ability && a.moves.join() === b.moves.join() && a.nature === b.nature;
 	const mineF = getUserSprite(f.id), mineB = getUserSprite(f.id + '-back'), mine = mineF || mineB;
 	const total = f.bs.reduce((a, b) => a + b, 0);
 	const look: any = RAW.species[f.look];
@@ -318,6 +336,9 @@ function FakemonEditor({ f: f0, onBack }: { f: Fakemon; onBack: () => void }) {
 			{own ? <button class="btn small" onClick={async () => { await removeUserSprite(f.id + (back ? '-back' : '')); bump(x => x + 1); }}>그림 빼기</button> : <button class="btn small" onClick={() => addImg(back)}>그림 넣기</button>}</div>; };
 	const tog = (t: string) => { const has = f.t.includes(t); up({ t: has ? (f.t.length > 1 ? f.t.filter(x => x !== t) : f.t) : f.t.length < 2 ? [...f.t, t] : [f.t[0], t] }); };
 	if (pick === 'look') return <SpeciesPicker gen={9} exclude={[]} pickBo title="모습을 빌릴 포켓몬" onBack={() => setPick(null)} onPick={id => { up({ look: id }); setPick(null); }} />;
+	if (setIdx !== null && aiSets[setIdx]) return <SetEditor set={aiSets[setIdx]} gen={9} cheat onBack={() => { persist(); setSetIdx(null); }}
+		onChange={x => { const sets = aiSets.slice(); sets[setIdx] = x; setSets(sets); }}
+		onDelete={() => { const g = setSets(aiSets.filter((_, i) => i !== setIdx)); persist(g); setSetIdx(null); }} />;
 	return <Screen top title={isNew ? '커스텀 포켓몬 만들기' : '커스텀 포켓몬'} onBack={cancel} right={!isNew ? <button class="btn small danger" onClick={del}>삭제</button> : undefined}>
 		<div class="fk-head fk-head2">
 			<label class="field-label">이름<input value={f.n} maxLength={12} onInput={e => up({ n: (e.target as HTMLInputElement).value })} /></label>
@@ -332,6 +353,27 @@ function FakemonEditor({ f: f0, onBack }: { f: Fakemon; onBack: () => void }) {
 			<input class="fk-num" type="number" min={1} max={255} value={f.bs[i]} onInput={e => { const bs = f.bs.slice(); bs[i] = Math.max(1, Math.min(255, parseInt((e.target as HTMLInputElement).value, 10) || 1)); up({ bs }); }} /></label>)}</div>
 		<h3 class="sec">기본 특성</h3>
 		<button class="pick-row" onClick={() => setPick('ab')}><span class="pick-name">{abilityKo(f.ab)}<small class="muted block">{abilityDesc(f.ab)}</small></span><span class="btn small">바꾸기</span></button>
+		<h3 class="sec">일반 트레이너가 사용</h3>
+		<label class="check opt"><input type="checkbox" checked={!!f.ai && aiSets.length > 0} onChange={e => { const on = (e.target as HTMLInputElement).checked;
+			if (on && !aiSets.length) { (e.target as HTMLInputElement).checked = false; toast('AI용 세트를 먼저 하나 넣어 주세요'); if (teamSets.length) setPick('imp'); return; } up({ ai: on }); }} />
+			<span><b>{f.ai && aiSets.length ? '켜짐' : '꺼짐'}</b><small>치트 팀으로 도전할 때 타워·프리 배틀 등의 일반 상대도 이 포켓몬을 씁니다</small></span></label>
+		<div class="info-box">등장 구간은 <b>종족값 합계 {total}</b>로 정해집니다 — 그 합계의 포켓몬이 나오는 상대가 씁니다.<br />{total >= FK_LEGEND_BST ? <b class="bad">합계 {FK_LEGEND_BST} 이상: 초전설 칸으로 취급해 마릿수 제한을 따릅니다.</b> : `합계 ${FK_LEGEND_BST} 이상이면 초전설 칸으로 취급해 마릿수 제한을 따릅니다.`}</div>
+		<h3 class="sec">AI용 세트 <small class="muted">{aiSets.length}/{FK_SETS} · 상대는 이 중 하나로 나옵니다</small></h3>
+		{aiSets.map((x, i) => <div class="ai-set"><div class="hd"><b>세트 {i + 1}</b><button class="btn small" onClick={() => { persist(); setSetIdx(i); }}>편집</button>
+			<button class="btn small danger" onClick={() => { const g = setSets(aiSets.filter((_, k) => k !== i)); if (!isNew) persist(g); }}>빼기</button></div>
+			<small>{x.item ? itemKo(x.item) : '도구 없음'} · {abilityKo(x.ability)} · {natureKo(x.nature)}</small>
+			<div class="mv">{x.moves.map(mv => <span>{moveKo(mv)}</span>)}</div></div>)}
+		<div class="ai-row"><button class="btn" disabled={aiSets.length >= FK_SETS || !teamSets.length} onClick={() => setPick('imp')}>내 팀에서 가져오기</button>
+			<button class="btn" disabled={aiSets.length >= FK_SETS} onClick={() => addSet()}>＋ 새로 만들기</button></div>
+		{!teamSets.length && <p class="muted small">치트 팀에 이 포켓몬을 넣어 두면 그 세트를 가져올 수 있어요.</p>}
+		{pick === 'imp' && <Modal title="내 팀에서 가져오기" onClose={() => setPick(null)}>
+			<p class="muted small">치트 팀에 넣어 둔 {f.n}의 세트입니다. 누르면 AI용 세트로 복사됩니다.</p>
+			<div class="option-list">{teamSets.map(({ t, set }) => { const had = aiSets.some(a => sameSet(a, set)), cm = (RAW.items as any)[toID(set.item)]?.cm;
+				return <button class="option" disabled={had || aiSets.length >= FK_SETS} onClick={() => addSet(set)}>
+					<span class="opt-body"><b>{t.name}{cm && <i class="tag-cu">메가진화용</i>}</b><small>{set.item ? itemKo(set.item) : '도구 없음'} · {set.moves.map(mv => moveKo(mv)).join(' / ')}</small></span>
+					<span class="btn small">{had ? '가져옴' : '가져오기'}</span></button>; })}</div>
+			<p class="muted small">커스텀 메가스톤을 쥔 세트는 그 메가진화의 「일반 트레이너가 사용」이 켜져 있을 때만 메가진화 담당으로 나옵니다.</p>
+		</Modal>}
 		<p class="muted small">기술은 팀에 넣은 뒤 포켓몬 편집에서 고릅니다(치트 팀은 모든 기술 가능). 울음소리·무게는 모습을 빌린 포켓몬을 따릅니다. 그림을 넣지 않은 쪽은 빌린 포켓몬의 모습이 나오고, 앞모습만 넣으면 뒷모습에도 같은 그림을 씁니다.</p>
 		<button class="btn big primary" onClick={done}>{isNew ? '만들기' : '저장'}</button>
 		{pick === 'ab' && <Modal title="기본 특성" onClose={() => setPick(null)}><AbilityPicker onPick={a => { up({ ab: a }); setPick(null); }} /></Modal>}
@@ -402,6 +444,8 @@ export function SetEditor({ set, gen, onChange, onDelete, onBack, cheat }: { set
 	// 고르기는 화면을 바꾸지 않고 팝업 창에서 (챔피언스 모드의 포켓몬 창과 같은 방식)
 	const [picker, setPicker] = useState<null | { kind: 'move'; idx: number } | { kind: 'item' } | { kind: 'nature' } | { kind: 'ability' } | { kind: 'tera' } | { kind: 'sp' } | { kind: 'etc' }>(null);
 	const openPicker = (p: NonNullable<typeof picker>) => setPicker(p), close = () => setPicker(null);
+	/** 치트 팀: 도구 고르기에서 연 커스텀 메가진화 편집 */
+	const [megaEd, setMegaEd] = useState<CMega | null>(null);
 	/** 이 포켓몬 한 마리의 텍스트 내보내기·불러오기 창 */
 	const [txt, setTxt] = useState<string | null>(null);
 	const up = (patch: Partial<PSet>) => { const n = { ...s, ...patch }; setS(n); onChange(n); };
@@ -425,6 +469,7 @@ export function SetEditor({ set, gen, onChange, onDelete, onBack, cheat }: { set
 	const spText = STATS.map(k => sp[k] ? `${STAT_SHORT[k]} ${fmtSP(sp[k])}` : '').filter(Boolean).join(' · ') || '나누지 않음';
 	const mvIdx = picker?.kind === 'move' ? picker.idx : -1;
 
+	if (megaEd) return <CMegaEditor m={megaEd} onBack={() => setMegaEd(null)} />;
 	return <Screen title={sd.n} onBack={onBack} right={<button class="icon-btn" onClick={onDelete} aria-label="삭제">🗑</button>}>
 		<div class="cp-mp set-mp">
 			<div class="cp-mp-head"><span class="cp-mp-spr big"><Sprite species={s.species} gen={gen} size={96} shiny={s.shiny} /></span>
@@ -469,7 +514,7 @@ export function SetEditor({ set, gen, onChange, onDelete, onBack, cheat }: { set
 					// 잠재파워를 고르면 이어서 타입을 고르게 창을 열어 둠 (같은 잠재파워를 두 칸에 넣지는 못함)
 					const uniq = moves.filter((m, k) => m && moves.findIndex(x => hpBase(toID(x)) === hpBase(toID(m))) === k);
 					up({ moves: uniq }); if (mid === 'hiddenpower' && uniq.includes(mid)) setPicker({ kind: 'move', idx: uniq.indexOf(mid) }); else close(); }} /></Modal>}
-		{picker?.kind === 'item' && <Modal title="도구 고르기" onClose={close}><ItemPicker gen={gen} cheat={cheat} onPick={id => { up({ item: id }); close(); }} /></Modal>}
+		{picker?.kind === 'item' && <Modal title="도구 고르기" onClose={close}><ItemPicker gen={gen} cheat={cheat} species={cheat ? toID(s.species) : undefined} onMega={m => { close(); setMegaEd(m); }} onPick={id => { up({ item: id }); close(); }} /></Modal>}
 		{picker?.kind === 'ability' && <Modal title="특성" onClose={close}>
 			<div class="cp-opts">{sd.ab.map(a => <button class="cp-opt" disabled={s.ability === a} onClick={() => { up({ ability: a }); close(); }}><div><b>{abilityKo(a)}</b><small>{abilityDesc(a)}</small></div>{s.ability === a && <em>지금</em>}</button>)}</div>
 			{cheat && <><h3 class="sec">🃏 다른 특성 (치트)</h3><AbilityPicker onPick={a => { up({ ability: a }); close(); }} /></>}</Modal>}
@@ -570,7 +615,7 @@ function MovePicker({ gen, species, current, onPick, all, pool }: { gen: Gen; sp
 	</>;
 }
 
-function AbilityPicker({ onPick }: { onPick: (id: string) => void }) {
+export function AbilityPicker({ onPick }: { onPick: (id: string) => void }) {
 	const [q, setQ] = useState('');
 	const [ed, setEd] = useState<CAbility | null>(null), [ver, bump] = useState(0);
 	const list = useMemo(() => Object.entries(RAW.abilities).filter(([, a]: [string, any]) => !a.cu).map(([id, a]: [string, any]) => ({ id, n: a.n as string })).sort((a, b) => ko(a.n, b.n)), [ver]);
@@ -590,7 +635,7 @@ function AbilityPicker({ onPick }: { onPick: (id: string) => void }) {
 }
 
 /** 커스텀 기술 만들기·고치기 (custom-move.ts) */
-function CMoveEditor({ m: m0, gen, onDone }: { m: CMove; gen: Gen; onDone: () => void }) {
+export function CMoveEditor({ m: m0, gen, onDone }: { m: CMove; gen: Gen; onDone: () => void }) {
 	const isNew = !loadCMoves().some(x => x.id === m0.id);
 	const [m, setM] = useState<CMove>(() => JSON.parse(JSON.stringify(m0)));
 	const [open, setOpen] = useState<number | null>(null), [pickAn, setPickAn] = useState(false);
@@ -642,7 +687,7 @@ function CMoveEditor({ m: m0, gen, onDone }: { m: CMove; gen: Gen; onDone: () =>
 	</div>;
 }
 /** 커스텀 특성 만들기·고치기 (custom-ability.ts): 「언제 · 조건 → 무엇을」 규칙을 네 줄까지 */
-function CAbilityEditor({ a: a0, onDone }: { a: CAbility; onDone: () => void }) {
+export function CAbilityEditor({ a: a0, onDone }: { a: CAbility; onDone: () => void }) {
 	const isNew = !loadCAbilities().some(x => x.id === a0.id);
 	const [a, setA] = useState<CAbility>(() => JSON.parse(JSON.stringify(a0)));
 	const [open, setOpen] = useState<number | null>(isNew ? 0 : null);
@@ -691,7 +736,8 @@ function CAbilityEditor({ a: a0, onDone }: { a: CAbility; onDone: () => void }) 
 }
 
 type ItemSort = 'name' | 'popular';
-function ItemPicker({ gen, onPick, cheat }: { gen: Gen; onPick: (id: string) => void; /** 치트 팀: 규칙과 관계없이 고를 수 있는 도구(레전드플레이트)도 */ cheat?: boolean }) {
+function ItemPicker({ gen, onPick, cheat, species, onMega }: { gen: Gen; onPick: (id: string) => void; /** 치트 팀: 규칙과 관계없이 고를 수 있는 도구(레전드플레이트)도 */ cheat?: boolean; /** 치트 팀: 이 포켓몬의 커스텀 메가스톤을 맨 위에 */ species?: string; onMega?: (m: CMega) => void }) {
+	const mine = species ? megasOf(species) : [];
 	const [q, setQ] = useState('');
 	const [filter, setFilter] = useState<'all' | 'battle' | 'berry' | 'mega' | 'z'>('all');
 	const [sort, setSort] = useState<ItemSort>(() => load<ItemSort>('itemSort', 'popular'));
@@ -711,6 +757,13 @@ function ItemPicker({ gen, onPick, cheat }: { gen: Gen; onPick: (id: string) => 
 	});
 	const setS = (v: ItemSort) => { setSort(v); save('itemSort', v); };
 	return <>
+		{species && onMega && <div class="fk-box">
+			<h3 class="sec">🃏 커스텀 메가스톤 <small class="muted">{mine.length}/{CMEGA_PER}</small></h3>
+			{mine.map(m => <div class="fk-row"><button class="pick-row" onClick={() => onPick(stoneIdOf(m.id))}><MiniSprite species={m.id} gen={gen} size={40} />
+				<span class="pick-name">{m.stone}<small class="muted block">{speciesKo(species)} → {m.n} {m.t.map(t => <TypeBadge type={t} small />)}</small></span></button>
+				<button class="btn small" onClick={() => onMega(m)}>편집</button></div>)}
+			<button class="btn fk-add" disabled={mine.length >= CMEGA_PER} onClick={() => { const m = startCMega(species); if (m) onMega(m); }}>＋ {speciesKo(species)}의 메가진화 만들기</button>
+		</div>}
 		<input class="search" placeholder="도구 검색" value={q} onInput={e => setQ((e.target as HTMLInputElement).value)} />
 		<div class="sort-bar"><span>정렬</span>{([['popular', '자주 쓰는 순'], ['name', '가나다']] as const).map(([k, l]) =>
 			<button class={sort === k ? 'on' : ''} onClick={() => setS(k)}>{l}</button>)}</div>

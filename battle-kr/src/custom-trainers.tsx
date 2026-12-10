@@ -19,7 +19,7 @@ export const TOWER_RATE = 0.2;
 /** 타워 타이쿤 승부(21·49번째)에는 나오지 않음 */
 export const TOWER_BOSS = [21, 49];
 const KEY = 'ctrainers';
-export const CT_MAX = 30;
+export const CT_MAX = 100;
 export const loadCTrainers = () => load<CTrainer[]>(KEY, []).filter(t => t && t.id);
 const saveCTrainers = (l: CTrainer[]) => save(KEY, l);
 export const ctTeam = (t: CTrainer): SavedTeam | undefined => loadTeams().find(x => x.id === t.team && x.sets.length > 0);
@@ -117,6 +117,20 @@ export async function editCustomTrainer(t?: CTrainer): Promise<CTrainer | null> 
 	if (i >= 0) cur[i] = r; else cur.push(r);
 	saveCTrainers(cur); toast(`${ctLabel(r)} ${t ? '저장했습니다' : '만들었습니다'}`);
 	return r;
+}
+/** 커스텀 메뉴(custom-hub.tsx)가 화면 안에서 바로 쓰는 편집기: t0 없으면 새로 만들기 */
+export function CTrainerEditor({ t0, done }: { t0?: CTrainer; done: (r: CTrainer | 'del' | null) => void }) {
+	const [init] = useState<CTrainer>(() => t0 || { id: newId(), title: '', name: '', sprite: PLAYER_SPRITES[0].id, team: '', skill: 'n', music: 'battle', lines: { ...CT_LINES } });
+	return <Editor t0={init} isNew={!t0} done={r => done(r && r !== 'del' ? r : r === 'del' ? ('del:' + init.id) as any : null)} />;
+}
+/** 편집 결과를 저장 (지우기 포함) */
+export function commitCTrainer(t0: CTrainer | null, r: CTrainer | 'del' | null | string) {
+	if (!r) return;
+	if (typeof r === 'string') { const id = r.startsWith('del:') ? r.slice(4) : t0?.id; saveCTrainers(loadCTrainers().filter(x => x.id !== id)); return; }
+	const cur = loadCTrainers(), i = cur.findIndex(x => x.id === r.id);
+	if (i < 0 && cur.length >= CT_MAX) { toast(`커스텀 트레이너는 ${CT_MAX}명까지 만들 수 있어요`); return; }
+	if (i >= 0) cur[i] = r; else cur.push(r);
+	saveCTrainers(cur); toast(`${ctLabel(r)} ${t0 ? '저장했습니다' : '만들었습니다'}`);
 }
 export const CTIcon = ({ t }: { t: CTrainer }) => <img class="trainer-icon" src={SPRITE_URL(t.sprite)} onError={trainerImgError} alt="" />;
 

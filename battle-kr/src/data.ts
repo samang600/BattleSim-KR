@@ -213,7 +213,7 @@ export function allSpecies(gen: Gen) {
 	const out: ReturnType<typeof speciesData>[] = [];
 	for (const id in D.species) {
 		const s = D.species[id];
-		if (!s.g[gen] || (s as any).fk) continue;   // 커스텀 포켓몬은 치트 팀의 목록에서만 따로
+		if (!s.g[gen] || (s as any).fk || (s as any).cm) continue;   // 커스텀 포켓몬은 치트 팀의 목록에서만 따로
 
 		out.push(speciesData(id, gen));
 	}
@@ -305,7 +305,7 @@ function sketchable(gen: Gen): string[] {
 	return out;
 }
 export function allItems(gen: Gen, cheat = false) {
-	return Object.entries(D.items).filter(([id, it]) => it.gens.includes(gen) && !it.ball && (itemInPool(id) || !!it.mega || !!it.zt || (cheat && id === LEGEND_ONLY)))   // 메가스톤·Z크리스탈은 기믹 규칙이 정함
+	return Object.entries(D.items).filter(([id, it]) => it.gens.includes(gen) && !it.ball && !(it as any).cm && (itemInPool(id) || !!it.mega || !!it.zt || (cheat && id === LEGEND_ONLY)))   // 메가스톤·Z크리스탈은 기믹 규칙이 정함
 		.map(([id, it]) => ({ id, ...it }));
 }
 /** 몬스터볼 종류 (겉모습용) */
@@ -326,7 +326,7 @@ export function bst(id: string, gen: Gen) {
 export function spriteId(id: string): string {
 	const s = D.species[toID(id)];
 	// 커스텀 포켓몬: 직접 넣은 그림이 있으면 제 id, 없으면 기준 포켓몬의 그림
-	if ((s as any)?.fk) return getUserSprite(toID(id)) || getUserSprite(toID(id) + '-back') ? toID(id) : spriteId((s as any).look);
+	if ((s as any)?.fk || (s as any)?.cm) return getUserSprite(toID(id)) || getUserSprite(toID(id) + '-back') ? toID(id) : spriteId((s as any).look);
 	if (!s) {
 		// 거다이맥스 모습: 'charizardgmax' → 'charizard-gmax'
 		const g = /^(.*)gmax$/.exec(toID(id));
@@ -438,8 +438,12 @@ export function formForItem(species: string, item: string, inBattle = false, rev
 export function megaStonesFor(speciesId: string): string[] {
 	const en = D.species[toID(speciesId)]?.en;
 	if (!en) return [];
-	return Object.entries(D.items).filter(([, it]) => it.mega && it.megaFrom?.includes(en)).map(([id]) => id);
+	// 커스텀 메가스톤은 「일반 트레이너가 사용」을 켠 것만, 치트 팀으로 도전하는 동안에만
+	return Object.entries(D.items).filter(([, it]) => it.mega && it.megaFrom?.includes(en) && (!(it as any).cm || (CUSTOM_AI && (it as any).ai))).map(([id]) => id);
 }
+/** 일반 상대가 커스텀 포켓몬·커스텀 메가진화를 쓰는가: 플레이어가 치트 팀을 골랐을 때만 켬 (modes.tsx chooseTeam), 메뉴로 돌아오면 끔 */
+export let CUSTOM_AI = false;
+export function setCustomAI(on: boolean) { CUSTOM_AI = on; }
 /** 이 메가스톤으로 메가진화할 수 있는 포켓몬인가: 그 포켓몬 자신, 또는 성별·모양만 다른 폼(원래 모습 기준).
  *  리전폼(가라르 야도란·알로라 라이츄)은 원래 모습의 메가스톤으로 메가진화 못 함. 개굴닌자(유대변화)는 개굴닌자나이트의 대상에 따로 들어 있어 메가진화함(챔피언스 M-D) */
 export function megaStoneFits(itemId: string, speciesId: string): boolean {

@@ -13,7 +13,9 @@ import { runChampions } from './champions';
 import { syncFakemon } from './fakemon';
 import { syncCAbilities } from './custom-ability';
 import { syncCMoves } from './custom-move';
-import { runCustomTrainers } from './custom-trainers';
+import { runCustomHub } from './custom-hub';
+import { syncCMegas } from './custom-mega';
+import { setCustomAI } from './data';
 import { replaySession } from './online';
 import { cloudInfo, cloudUpload, cloudFetch, cloudApply, fmtCode, cleanCode, DEVICE_ONLY, cloudAutoInit, cloudAutoSave, setCloudAuto } from './cloud';
 import { onBattleEnd } from './battle-hooks';
@@ -45,7 +47,7 @@ const MODES = [
 	{ id: 'boss', name: '보스 러시', sub: '지방 클리어 · 악의 조직 · 챔피언', run: runBossRush, color: '#6a30b8', mon: 'mewtwo' },
 	{ id: 'named', name: '네임드', sub: '관장 · 챔피언 · 애니메이션', run: runNamed, color: '#14968c', mon: 'dragonite' },
 	{ id: 'free', name: '프리 배틀', sub: '싱글 · 더블 바로 대전', run: () => runFree(), color: '#56708e', mon: 'lucario' },
-	{ id: 'ctrainer', name: '커스텀 트레이너', sub: '', run: runCustomTrainers, color: '#7a5ab8', mon: 'smeargle' },
+	{ id: 'ctrainer', name: '커스텀', sub: '', run: runCustomHub, color: '#7a5ab8', mon: 'smeargle' },
 	{ id: 'daily', name: '오늘의 도전', sub: '', run: runDaily, color: '#d8a018', mon: 'pikachu' },
 	{ id: 'online', name: '온라인 대전', sub: '로비 · 친구 · 랜덤', run: runOnline, color: '#2a8fb0', mon: 'rotom' },
 ];
@@ -90,6 +92,7 @@ function TitleScreen({ onStart }: { onStart: (mode?: string) => void }) {
 }
 
 function Home({ go }: { go: (v: string) => void }) {
+	setCustomAI(false);   // 메뉴로 돌아오면 일반 상대의 커스텀 포켓몬 사용을 끔 (치트 팀을 고를 때 다시 켜짐)
 	const rec = loadRecords();
 	const settings = loadSettings();
 	const st = loadStats();
@@ -806,6 +809,7 @@ const liveNote = settleLive();
 syncFakemon();   // 커스텀 포켓몬을 앱 데이터·엔진 도감에
 syncCAbilities();   // 커스텀 특성도
 syncCMoves();   // 커스텀 기술도
+syncCMegas();   // 커스텀 메가진화도 (커스텀 포켓몬·특성 뒤에)
 render(<App />, document.getElementById('app')!);
 if (liveNote) setTimeout(() => toast(liveNote), 1500);
 

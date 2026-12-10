@@ -18,7 +18,7 @@ const rt = () => recTag(loadSettings().battleRule);
 import { rosterForRule } from './legends';
 import { aiPickEntry } from './smogon';
 import { rankerTeam, rankerCount, rankerSources } from './pokedb';
-import { speciesKo, spriteId, megaStonesFor, moveKo, typeKo, speciesData, toID, ALL_TYPES, bst, RAW, shownName, type Gen } from './data';
+import { speciesKo, spriteId, megaStonesFor, moveKo, typeKo, speciesData, toID, ALL_TYPES, bst, RAW, shownName, type Gen , setCustomAI } from './data';
 
 export type Fmt = 'singles' | 'doubles' | 'singles6' | 'doubles64' | 'doubles6' | 'multi';
 export const isDoubles = (f: Fmt) => f === 'doubles' || f === 'doubles64' || f === 'doubles6' || f === 'multi';
@@ -170,6 +170,7 @@ async function chooseFormat(title: string, desc?: string, extended = false, opts
 
 /** 내 팀 고르기: 저장된 팀 또는 렌탈. 일반 팀·렌탈은 level 로 맞추고, 치트 팀(cheat 허용 시)은 만든 레벨 그대로 */
 export async function chooseTeam(gen: Gen, title: string, allowRental = true, cheat = false, level = 50, ruleIdIn?: string): Promise<PSet[] | typeof BACK> {
+	setCustomAI(false);
 	const lastId = load<string>('lastTeam', '');
 	// 지금 규칙에서 못 나오는 포켓몬(초전설·환상 불가 등)이 든 팀은 고를 수 없음 (치트 팀은 예외)
 	const rule = ruleById(ruleIdIn || loadSettings().battleRule);
@@ -191,6 +192,7 @@ export async function chooseTeam(gen: Gen, title: string, allowRental = true, ch
 		return chooseTeam(gen, title, allowRental, cheat, level, ruleIdIn);
 	}
 	save('lastTeam', v.id);
+	setCustomAI(!!v.cheat);   // 치트 팀으로 도전: 일반 상대도 커스텀 포켓몬·커스텀 메가진화를 쓸 수 있음
 	return v.cheat ? v.sets.map(cloneSet) : withLevel(v.sets, level);
 }
 

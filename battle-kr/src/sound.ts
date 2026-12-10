@@ -69,7 +69,7 @@ const CRY_URL = (id: string) => (partBase('cries') && LOCAL_CRIES.has(id)) ? `${
 function cryIds(speciesId: string) {
 	const id = speciesId.toLowerCase().replace(/[^a-z0-9]/g, '');
 	const fk: any = RAW.species[id];
-	if (fk?.fk) return cryIds(fk.look);   // 커스텀 포켓몬: 기준 포켓몬의 울음소리
+	if (fk?.fk || fk?.cm) return cryIds(fk.look);   // 커스텀 포켓몬: 기준 포켓몬의 울음소리
 	const out = [id];
 	const base = RAW.species[id]?.base;
 	if (base) out.push(base);
