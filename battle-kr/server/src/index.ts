@@ -62,6 +62,7 @@ export default {
 		}
 		if (url.pathname === '/backup') return backupRoute(req, env, url);
 		if (url.pathname === '/ps-login' && req.method === 'POST') return psLogin(req);
+		if (url.pathname === '/trainer-sprite' && req.method === 'GET') return trainerSprite(url);
 		return json({ error: 'not found' }, 404);
 	},
 };
@@ -92,6 +93,17 @@ async function psLogin(req: Request): Promise<Response> {
 	if (text.startsWith(';;')) return json({ error: text.slice(2).slice(0, 200) }, 403);
 	if (text.startsWith(';') || !text.trim()) return json({ error: '등록된 이름이에요. 비밀번호를 적어 주세요' }, 403);
 	return json({ assertion: text.trim() });
+}
+
+// ── 트레이너 그림 전달 (커스텀 트레이너 묶음 내보내기용) ──
+// 쇼다운 그림 서버는 다른 사이트에서 파일 내용을 읽지 못하게 해서(CORS), 웹 앱이 빌려 쓰는 트레이너 그림을 zip 에 담을 때만 여기서 받아 감. 보내는 곳은 고정
+async function trainerSprite(url: URL): Promise<Response> {
+	const id = url.searchParams.get('id') || '';
+	if (!/^[a-z0-9-]{1,40}$/.test(id)) return json({ error: '그림 이름이 올바르지 않아요' }, 400);
+	let r: Response;
+	try { r = await fetch(`https://play.pokemonshowdown.com/sprites/trainers/${id}.png`); } catch { return json({ error: '그림 서버에 닿지 못했어요' }, 502); }
+	if (!r.ok) return json({ error: '그런 그림이 없어요' }, 404);
+	return new Response(r.body, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400', ...CORS } });
 }
 
 // ── 세이브 클라우드 백업 (백업 코드 방식: 계정 없음, 코드를 아는 사람만 읽고 덮어씀) ──

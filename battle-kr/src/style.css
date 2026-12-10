@@ -4240,3 +4240,5 @@ button.cp-ch { width: 100%; font: inherit; color: inherit; text-align: left; cur
 .ps-fmt small { font-size: 11px; opacity: .8; }
 .ps-fmt.on { outline: 2px solid #e8a020; outline-offset: -4px; }
 .ps-wait { margin: 4px 0; text-align: center; }
+.hub-pack { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 3px; }
+.hub-pack .btn { display: flex; align-items: center; justify-content: center; min-width: 0; }

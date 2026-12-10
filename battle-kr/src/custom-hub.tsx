@@ -103,11 +103,15 @@ const Row = ({ icon, title, desc, onClick, btn = '편집' }: { icon: any; title:
 	<button class="option" onClick={onClick}><span class="opt-icon hub-ic">{icon}</span><span class="opt-body"><b>{title}</b><small>{desc}</small></span><span class="btn small">{btn}</span></button>;
 const Add = ({ title, desc, onClick, disabled }: { title: string; desc: string; onClick: () => void; disabled?: boolean }) =>
 	<button class="option" disabled={disabled} onClick={onClick}><span class="opt-icon"><b class="ct-plus">＋</b></span><span class="opt-body"><b>{title}</b><small>{desc}</small></span></button>;
+import { exportTrainers, importTrainers } from './trainer-pack';
+import { pickFiles } from './ui/user-sprites';
 
 export function CustomHub({ onBack, tab0 = 'trainer' }: { onBack: () => void; tab0?: HubTab }) {
 	const [tab, setTab] = useState<HubTab>(tab0);
 	const [ed, setEd] = useState<Edit | null>(null), [, bump] = useState(0);
 	const back = () => { setEd(null); bump(x => x + 1); };
+	const [busy, setBusy] = useState('');
+	const pack = async (f: () => Promise<string>) => { setBusy('처리하는 중…'); try { toast(await f()); } catch (e: any) { toast(String(e?.message || e)); } setBusy(''); bump(x => x + 1); };
 	if (ed?.k === 'trainer') return <CTrainerEditor key={ed.v?.id || 'new'} t0={ed.v || undefined} done={r => { commitCTrainer(ed.v, r); back(); }} />;
 	if (ed?.k === 'mon') return <FakemonEditor f={ed.v} onBack={back} />;
 	if (ed?.k === 'mega') return <CMegaEditor m={ed.v} onBack={back} />;
@@ -121,7 +125,13 @@ export function CustomHub({ onBack, tab0 = 'trainer' }: { onBack: () => void; ta
 		{tab === 'trainer' && <>
 			<p class="muted small">모습·이름·대사를 정하고 내 팀을 맡긴 나만의 상대입니다. 프리 배틀과 배틀타워에 나옵니다. ({trainers.length}/{CT_MAX})</p>
 			<div class="option-list">{trainers.map(t => <Row icon={<CTIcon t={t} />} title={ctLabel(t)} desc={ctDesc(t)} onClick={() => setEd({ k: 'trainer', v: t })} />)}
-				<Add title="커스텀 트레이너 만들기" desc="모습·이름·대사를 정하고 내 팀을 맡깁니다" disabled={trainers.length >= CT_MAX} onClick={() => setEd({ k: 'trainer', v: null })} /></div></>}
+				<Add title="커스텀 트레이너 만들기" desc="모습·이름·대사를 정하고 내 팀을 맡깁니다" disabled={trainers.length >= CT_MAX} onClick={() => setEd({ k: 'trainer', v: null })} /></div>
+			<h3 class="sec">묶음 파일 <small class="muted">이름·대사·쓰는 모습 그림</small></h3>
+			<div class="hub-pack">
+				<button class="btn" disabled={!!busy || !trainers.length} onClick={() => pack(async () => { const [n, no] = await exportTrainers(); return `트레이너 ${n}명을 zip 으로 저장했습니다` + (no.length ? ` (그림을 못 담음: ${no.join(', ')})` : ''); })}>⬇ 내보내기</button>
+				<button class="btn" disabled={!!busy || trainers.length >= CT_MAX} onClick={() => pack(async () => { const [f] = await pickFiles('.zip,application/zip', false); if (!f) return '취소했습니다'; const [n, sk] = await importTrainers(f); return `트레이너 ${n}명을 불러왔습니다` + (sk ? ` (자리가 없어 ${sk}명 건너뜀)` : '') + ' — 팀을 맡겨 주세요'; })}>⬆ 불러오기</button>
+			</div>
+			<p class="muted small">{busy || '저장된 커스텀 트레이너의 직함·이름·대사와 지금 쓰는 모습 그림을 zip 하나로 받습니다(trainers.json + images/). 팀은 담기지 않아, 불러온 트레이너에게는 내 팀을 다시 맡겨야 합니다.'}</p></>}
 		{tab === 'mon' && <>
 			<p class="muted small">이름·타입·종족값·특성·모습을 정한 나만의 포켓몬입니다. 치트 팀에서 쓸 수 있고, 「일반 트레이너가 사용」을 켜면 상대도 씁니다. ({mons.length}/{FAKEMON_MAX})</p>
 			<div class="option-list">{mons.map(f => <Row icon={<MiniSprite species={f.id} gen={9} size={40} />} title={<>{f.n}{f.ai && !!f.sets?.length && <i class="tag-cu">상대도 사용</i>}</>}

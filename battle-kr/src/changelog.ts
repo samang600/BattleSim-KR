@@ -6,6 +6,9 @@ declare const __APP_VERSION__: string;
 export const APP_VERSION: string = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0';
 
 export const CHANGELOG: Change[] = [
+	{ ver: '2.95.0', date: '2026-12-10', title: '커스텀 트레이너 묶음 파일', items: [
+		['new', '커스텀 › 트레이너 탭에서 내 커스텀 트레이너의 이름·대사와 쓰는 모습 그림을 zip 하나로 내보내고 다시 불러올 수 있어요 (팀은 담기지 않아요).'],
+	] },
 	{ ver: '2.94.0', date: '2026-12-10', title: '「커스텀」 메뉴와 커스텀 메가진화', items: [
 		['new', '커스텀 메가진화: 기존 포켓몬이나 커스텀 포켓몬에게 새 메가진화와 전용 메가스톤을 만들어 줄 수 있어요 (치트 팀 전용, 포켓몬마다 2개까지).'],
 		['up', '아케이드의 「커스텀」 메뉴에 트레이너·포켓몬·메가진화·특성·기술·그림 바꾸기를 모았어요. 치트 팀 편집 화면에서도 바로 들어갑니다.'],

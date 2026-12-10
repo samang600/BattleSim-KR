@@ -8,7 +8,7 @@ import { exportOriginalOne, exportOriginalAll, exportMine, importFiles } from '.
 import { confirmBox } from './core';
 
 /** 파일 고르기 (여러 장 가능) — 문서에 잠깐 붙였다가 뗌 (안드로이드 WebView 대응) */
-function pickFiles(accept: string, multiple: boolean): Promise<File[]> {
+export function pickFiles(accept: string, multiple: boolean): Promise<File[]> {
 	return new Promise(ok => {
 		const inp = document.createElement('input'); inp.type = 'file'; inp.accept = accept; inp.multiple = multiple;
 		inp.style.cssText = 'position:fixed;left:-9999px;opacity:0';

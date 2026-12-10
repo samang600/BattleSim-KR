@@ -1,9 +1,15 @@
-# 개발용 온라인 서버(battlesim-kr-dev, 웹 개발자 빌드 /dev/ 가 씀) 배포 — 수동 실행만.
-# 저장소 시크릿 CLOUDFLARE_API_TOKEN(Workers 스크립트 편집 권한 필요)·CLOUDFLARE_ACCOUNT_ID 를 씀. 정식 서버(battlesim-kr)는 건드리지 않음.
-name: 개발 서버 배포 (battlesim-kr-dev)
+# 온라인 서버 배포 — 수동 실행만. target: dev = 개발용(battlesim-kr-dev, 웹 개발자 빌드 /dev/ 가 씀) · prod = 정식(battlesim-kr)
+# 저장소 시크릿 CLOUDFLARE_API_TOKEN(Workers 스크립트 편집 권한 필요)·CLOUDFLARE_ACCOUNT_ID 를 씀. 
+name: 온라인 서버 배포
 
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: 'dev = 개발 서버(battlesim-kr-dev) · prod = 정식 서버(battlesim-kr)'
+        type: choice
+        options: [dev, prod]
+        default: dev
 
 permissions:
   contents: read
@@ -25,4 +31,4 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           node build.mjs
-          npx --yes wrangler@4 deploy --env dev
+          if [ "${{ inputs.target }}" = "prod" ]; then npx --yes wrangler@4 deploy; else npx --yes wrangler@4 deploy --env dev; fi

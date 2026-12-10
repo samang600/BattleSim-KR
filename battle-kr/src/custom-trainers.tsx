@@ -21,7 +21,7 @@ export const TOWER_BOSS = [21, 49];
 const KEY = 'ctrainers';
 export const CT_MAX = 100;
 export const loadCTrainers = () => load<CTrainer[]>(KEY, []).filter(t => t && t.id);
-const saveCTrainers = (l: CTrainer[]) => save(KEY, l);
+export const saveCTrainers = (l: CTrainer[]) => save(KEY, l);
 export const ctTeam = (t: CTrainer): SavedTeam | undefined => loadTeams().find(x => x.id === t.team && x.sets.length > 0);
 export const ctLabel = (t: CTrainer) => `${t.title ? t.title + ' ' : ''}${t.name}`;
 export const SKILL_KO = { s: '약함', n: '보통', h: '강함' } as const;
