@@ -33,6 +33,14 @@ function ac(): AudioContext | null {
 	return ctx;
 }
 
+/** 아이폰·아이패드 사파리(iOS 16.4+): 소리 종류를 '주변음'으로 두면 다른 앱에서 듣던 음악·영상 소리를 끊지 않고 섞여 나오고, 다이내믹 아일랜드·잠금 화면의 재생 표시에도 뜨지 않음.
+ *  대신 무음 스위치를 켜면 게임 소리도 꺼짐. 설정 '다른 앱 소리와 함께 재생'(기본 켜짐)을 끄면 예전처럼(auto). 이 기능이 없는 브라우저에서는 아무 일도 없음 */
+export const hasAudioSession = () => typeof navigator !== 'undefined' && !!(navigator as any).audioSession;
+export function applyAudioSession(mix: boolean = loadSettings().mixAudio !== false) {
+	try { const as = (navigator as any).audioSession; if (as) as.type = mix ? 'ambient' : 'auto'; } catch { /* 지원하지 않는 값 */ }
+}
+applyAudioSession();
+
 /** 첫 터치 때 호출 (브라우저 자동재생 제한) */
 export function unlockAudio() {
 	const c = ac();

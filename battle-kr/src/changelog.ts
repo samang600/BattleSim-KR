@@ -6,6 +6,9 @@ declare const __APP_VERSION__: string;
 export const APP_VERSION: string = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0';
 
 export const CHANGELOG: Change[] = [
+	{ ver: '2.95.1', date: '2026-12-12', title: '아이폰: 음악을 들으며 플레이', items: [
+		['up', '아이폰 웹에서 대전을 시작해도 듣던 음악이 끊기지 않아요. 무음 스위치를 켜면 게임 소리도 꺼집니다 (설정 › 소리 › 음악과 함께).'],
+	] },
 	{ ver: '2.95.0', date: '2026-12-10', title: '커스텀 트레이너 묶음 파일', items: [
 		['new', '커스텀 › 트레이너 탭에서 내 커스텀 트레이너의 이름·대사와 쓰는 모습 그림을 zip 하나로 내보내고 다시 불러올 수 있어요 (팀은 담기지 않아요).'],
 	] },

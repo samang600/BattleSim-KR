@@ -30,7 +30,7 @@ import { loadRecords, loadSettings, saveSettings, load, save, remove, loadReplay
 import { GIMMICK_KINDS, GIMMICK_MODES, POOLS, LEGEND_MODES, ruleById, ruleId, gimmickId, toggleGimmick, parseGimmick, applyRuleData, poolSub, type LegendMode } from './rules';
 import { packStatus, refreshPack, onPackProgress, startPackDownload, deletePack, hasNative, fmtBytes, BUNDLED, aniInstalled, startAniDownload, type PackProgress } from './offline';
 import { CUPS, NAMED } from './trainers';
-import { unlockAudio, playMusic, stopMusic, sfx, setMusicVolume, setSfxVolume, setMoveSfxVolume } from './sound';
+import { unlockAudio, playMusic, stopMusic, sfx, setMusicVolume, setSfxVolume, setMoveSfxVolume, hasAudioSession, applyAudioSession } from './sound';
 import { PLAYER_SPRITES, SPRITE_URL, trainerImgError } from './trainer-lines';
 import { UserSpritesModal } from './ui/user-sprites';
 import { ShopScreen, cardSkin, cardSkinClass, TitleChip, useWallet } from './ui/shop';
@@ -579,6 +579,8 @@ function SettingsScreen({ onBack, onTitle, extra }: { onBack: () => void; /** �
 		<div class="set-row"><span>배경음악</span><div class="seg">{([1, 2, 3] as const).map(v => <button class={s.musicVolume === v ? 'on' : ''} onClick={() => { up({ musicVolume: v }); setMusicVolume(v); }}>{['작게', '보통', '크게'][v - 1]}</button>)}</div></div>
 		<div class="set-row"><span>울음·효과음</span><div class="seg">{([1, 2, 3] as const).map(v => <button class={s.sfxVolume === v ? 'on' : ''} onClick={() => { up({ sfxVolume: v }); setSfxVolume(v); }}>{['작게', '보통', '크게'][v - 1]}</button>)}</div></div>
 		<div class="set-row"><span>기술 효과음</span><div class="seg">{([0, 1, 2, 3] as const).map(v => <button class={s.moveSfx === v ? 'on' : ''} onClick={() => { up({ moveSfx: v }); setMoveSfxVolume(v); }}>{['끔', '작게', '보통', '크게'][v]}</button>)}</div></div>
+		{hasAudioSession() && <div class="set-row"><span>음악과 함께</span><div class="seg">{([true, false] as const).map(v => <button class={(s.mixAudio !== false) === v ? 'on' : ''} onClick={() => { up({ mixAudio: v }); applyAudioSession(v); }}>{v ? '켜짐' : '꺼짐'}</button>)}</div></div>}
+		{hasAudioSession() && <p class="muted small">음악과 함께(아이폰): 켜면 다른 앱에서 듣던 음악이 끊기지 않아요. 대신 무음 스위치를 켜면 게임 소리도 꺼집니다.</p>}
 		<h3 class="sec">기록</h3>
 		<div class="seg"><button class="danger" onClick={async () => {
 			if (!(await confirmBox('전적 초기화', '연승 기록·대회 우승·네임드 승리·랭크 포인트·승패 기록을 모두 지웁니다.\n(팀·리플레이·설정은 그대로입니다) 정말 지울까요?', '모두 지우기', '취소'))) return;
