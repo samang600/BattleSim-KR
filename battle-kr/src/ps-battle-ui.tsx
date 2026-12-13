@@ -1,0 +1,64 @@
+/** 쇼다운 서버 배틀 화면의 곁들이: 서버 타이머 표시 · 채팅 버튼/말풍선/창 (ui/battle.tsx 가 psRemote 세션일 때만 그림) */
+import { h, Fragment } from 'preact';
+import { useState, useEffect, useRef } from 'preact/hooks';
+import type { PSBattle, PSChatLine } from './ps-client';
+
+const mmss = (ms: number) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+/** 위쪽 띠: 타이머가 꺼져 있으면 누르면 켜짐. 켜져 있으면 이번 차례에 남은 내 시간, 상대는 서버가 알려 줬을 때만 */
+export function PSClock({ b }: { b: PSBattle }) {
+	const [, tick] = useState(0);
+	useEffect(() => { const t = setInterval(() => tick(x => x + 1), 250); return () => clearInterval(t); }, []);
+	const t = b.psTimers();
+	if (b.ended) return <span class="badge">쇼다운</span>;
+	if (!t.on) return <button class="badge ps-timer off" onClick={e => { e.stopPropagation(); b.setTimer(true); }}>⏱ 타이머 켜기</button>;
+	return <>
+		<span class={'badge oclock' + (t.mine >= 0 && t.mine < 30000 && t.choosing ? ' low' : '')} title="이번 차례에 남은 내 시간">⏱ {t.mine >= 0 ? mmss(t.mine) : '–:––'}</span>
+		{t.opp >= 0 && <span class="badge oturn low">상대 {Math.ceil(t.opp / 1000)}</span>}
+	</>;
+}
+
+const QUICK = ['gl hf!', 'gg', 'nice!', 'wp', 'sorry, one sec'];
+export function PSChat({ b }: { b: PSBattle }) {
+	const [open, setOpen] = useState(false), [, bump] = useState(0), [text, setText] = useState('');
+	const [bubble, setBubble] = useState<PSChatLine | null>(null);
+	const [hide, setHide] = useState(false);
+	const openRef = useRef(false), hideRef = useRef(false), listRef = useRef<HTMLDivElement>(null);
+	openRef.current = open; hideRef.current = hide;
+	useEffect(() => {
+		b.onChat = l => {
+			if (openRef.current) b.unread = 0;
+			else if (!l.sys && !l.mine && !hideRef.current) { setBubble(l); setTimeout(() => setBubble(x => x === l ? null : x), 3500); }
+			bump(x => x + 1);
+		};
+		return () => { b.onChat = null; };
+	}, []);
+	useEffect(() => { if (open) { b.unread = 0; const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; } });
+	const send = (t: string) => { if (!t.trim()) return; b.sendChat(t); setText(''); };
+	const lines = hide ? b.chat.filter(l => l.sys || l.mine) : b.chat;
+	const t = b.psTimers();
+	return <>
+		<button class="ps-chat-btn" onClick={e => { e.stopPropagation(); setOpen(true); setBubble(null); }} aria-label="채팅">
+			<svg viewBox="0 0 14 12" width="28" height="24" shape-rendering="crispEdges"><path d="M1 0h12v1h1v7h-1v1H6v1H5v1H4v1H3V9H1V8H0V1h1z" fill="#10182a" /><path d="M1 1h12v7H5v1H4v1V8H1z" fill="#fff" /><path d="M3 4h2v1H3zM6 4h2v1H6zM9 4h2v1H9z" fill="#10182a" /></svg>
+			{b.unread > 0 && !hide && <i>{b.unread > 9 ? '9+' : b.unread}</i>}
+		</button>
+		{bubble && !open && <div class="ps-bubble" onClick={e => { e.stopPropagation(); setOpen(true); setBubble(null); }}><small>{bubble.who}</small>{bubble.text.slice(0, 60)}</div>}
+		{open && <div class="ps-sheet-bg" onClick={e => { e.stopPropagation(); setOpen(false); }}>
+			<div class="ps-sheet" onClick={e => e.stopPropagation()}>
+				<div class="ps-sheet-head"><b>채팅</b><button class="btn small" onClick={() => setOpen(false)}>닫기</button></div>
+				<div class="ps-chat-list" ref={listRef}>
+					{!lines.length && <span class="sys">아직 대화가 없어요</span>}
+					{lines.map(l => l.sys ? <span class="sys">{l.text}</span> : <span><b class={l.mine ? 'me' : ''}>{l.who}:</b> {l.text}</span>)}
+				</div>
+				<div class="ps-quick">{QUICK.map(q => <button class="btn small" disabled={b.ended && false} onClick={() => send(q)}>{q}</button>)}</div>
+				<form class="ps-chat-in" onSubmit={e => { e.preventDefault(); send(text); }}>
+					<input value={text} maxLength={280} placeholder="메시지 입력" onInput={e => setText((e.target as HTMLInputElement).value)} />
+					<button class="btn primary" type="submit">보내기</button>
+				</form>
+				<div class="ps-quick opts">
+					<button class={'btn small' + (t.on ? ' on' : '')} onClick={() => { b.setTimer(!t.on); }}>⏱ 타이머 {t.on ? '끄기' : '켜기'}</button>
+					<button class={'btn small' + (hide ? ' on' : '')} onClick={() => setHide(x => !x)}>{hide ? '상대 채팅 보이기' : '상대 채팅 숨기기'}</button>
+				</div>
+			</div>
+		</div>}
+	</>;
+}

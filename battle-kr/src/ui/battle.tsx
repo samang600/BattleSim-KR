@@ -3,6 +3,7 @@ import { h, Fragment } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Session } from '../engine';
 import { EMOTES, type RemoteSession } from '../online';
+import { PSClock, PSChat } from '../ps-battle-ui';
 import { KoreanText, parseLine, effectInfo, type ParsedLine } from '../text';
 import { moveData, moveKo, speciesData, speciesKo, toID, abilityKo, itemKo, natureKo, STAT_SHORT, STAT_KO, typeKo, abilityDesc,
 	itemDesc, RAW, floats, type Gen } from '../data';
@@ -2021,7 +2022,7 @@ function typeTint(type: string) {
 	const tapAnywhere = (e: any) => { if (phase === 'input') return; if ((e.target as HTMLElement)?.closest?.('button, a, input, .modal, .modal-bg')) return; skipRef.current?.(); };
 	return <div class={'battle bg-' + arenaBg + (setup.doubles ? ' doubles' : ' singles') + (hpTheme ? ' hpt-' + hpTheme : '')} style={{ '--spd': FX.fxSpeed() } as any} onClick={tapAnywhere}>
 		<div class="hud-top">
-			{setup.online && (!setup.partner?.remote || setup.partner.timed) ? <OnlineClock rs={setup.online} onTimeout={onlineTimeout} /> : <span class="badge">{setup.label || ''}</span>}
+			{psRemote ? <PSClock b={setup.online as any} /> : setup.online && (!setup.partner?.remote || setup.partner.timed) ? <OnlineClock rs={setup.online} onTimeout={onlineTimeout} /> : <span class="badge">{setup.label || ''}</span>}
 			<span class="badge">{scene.turn ? `${scene.turn}턴` : ''}</span>
 			<button class="badge speed-btn" onClick={e => { e.stopPropagation(); cycleSpeed(); }}>{SPEED_LABEL[settings.speed]}</button>
 			<button class={'badge text-btn' + (settings.textManual ? ' manual' : '')} onClick={e => { e.stopPropagation(); toggleManual(); }} aria-label="메시지 진행">{settings.textManual ? '▶ 수동' : '▶ 자동'}</button>
@@ -2036,6 +2037,7 @@ function typeTint(type: string) {
 			<div class={'weather-ov ' + (scene.weather || '')} />
 			<div class={'weather-ov terrain-ov ' + [...scene.pseudo].join(' ')} />
 			<div class="anim-bg-layer" ref={animBgRef} />
+			{psRemote && <PSChat b={setup.online as any} />}
 			{setup.online && !psRemote && phase !== 'ended' && <button class="emote-btn" onClick={e => { e.stopPropagation(); setEmoteOpen(o => !o); }} aria-label="한마디">
 				<svg viewBox="0 0 14 12" width="28" height="24" shape-rendering="crispEdges"><path d="M1 0h12v1h1v7h-1v1H6v1H5v1H4v1H3V9H1V8H0V1h1z" fill="#10182a" /><path d="M1 1h12v7H5v1H4v1V8H1z" fill="#fff" /><path d="M3 4h2v2H3zM6 4h2v2H6zM9 4h2v2H9z" fill="#10182a" /></svg>
 			</button>}

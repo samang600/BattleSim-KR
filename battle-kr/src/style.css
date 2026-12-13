@@ -4228,17 +4228,45 @@ button.cp-ch { width: 100%; font: inherit; color: inherit; text-align: left; cur
 .ai-set small { color: var(--grey); font-size: 12px; }
 .ai-row { display: flex; gap: 6px; margin: 6px 3px 0; } .ai-row .btn { flex: 1; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
 
-/* 쇼다운 서버 접속 (시험판 · 개발자 빌드 전용) */
-.ps-enter { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; margin: 6px 0; gap: 2px; }
-.ps-enter small { font-size: 11px; opacity: .8; }
-.ps-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; padding: 10px; background: var(--panel, #fff); border: 2px solid #2a3442; }
+/* 쇼다운 모드 (개발자 빌드에서 시험 중) */
+.title-mode.psd { background: linear-gradient(180deg, #b8a8f4 0 2px, #6a50c8 2px 55%, #5238a8 55% calc(100% - 4px), #36207a calc(100% - 4px)) border-box; }
+.ps-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 3px; padding: 10px; background: rgba(10, 15, 24, .72); border: 2px solid #2a3442; }
 .ps-box.col { flex-direction: column; align-items: stretch; }
 .ps-box label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-.ps-box input { font: inherit; padding: 8px; border: 2px solid #2a3442; border-radius: 0; min-width: 0; }
-.ps-fmts { display: grid; gap: 6px; }
-.ps-fmt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
-.ps-fmt small { font-size: 11px; opacity: .8; }
-.ps-fmt.on { outline: 2px solid #e8a020; outline-offset: -4px; }
-.ps-wait { margin: 4px 0; text-align: center; }
+.ps-box input, .ps-search, .ps-chat-in input { font: inherit; padding: 8px; border: 2px solid #2a3442; border-radius: 0; min-width: 0; background: #0e1626; color: #fff; }
+.ps-wide { display: flex; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; }
+.ps-go { font-size: 18px; padding: 14px 0; margin: 8px 3px; width: calc(100% - 6px); }
+.ps-wait { margin: 10px 0 6px; text-align: center; }
+.ps-me, .ps-fmt-box { display: flex; align-items: center; gap: 10px; margin: 6px 3px; padding: 8px 10px; background: rgba(10, 15, 24, .72); border: 2px solid #2a3442; }
+.ps-me img { height: 48px; image-rendering: pixelated; flex: none; }
+.ps-me .grow, .ps-fmt-box .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ps-me b, .ps-fmt-box b { font-weight: normal; font-size: 16px; } .ps-me small, .ps-fmt-box small { color: #9fb0c8; font-size: 12px; }
+.ps-search { display: block; width: calc(100% - 6px); margin: 3px; box-sizing: border-box; }
+.ps-filter { margin: 4px 3px; }
+.ps-empty { text-align: center; margin: 20px 0; }
+.ps-row { display: flex; align-items: stretch; gap: 4px; margin: 3px; }
+.ps-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; font: inherit; color: #fff; text-align: left; cursor: pointer; background: #1c2a44; border: 2px solid #0a0f18; box-shadow: inset 0 2px 0 #34507c; }
+.ps-row-main:active { transform: translate(2px, 2px); }
+.ps-row-main b { font-weight: normal; font-size: 15px; } .ps-row-main small { color: #9fb0c8; font-size: 12px; }
+.ps-row.on .ps-row-main { border-color: #f0b020; }
+.ps-row.off .ps-row-main { opacity: .6; }
+.ps-tag { font-style: normal; font-size: 10.5px; padding: 1px 5px; margin-left: 6px; color: #fff; background: #5a6a88; white-space: nowrap; }
+.ps-star { flex: none; width: 40px; display: flex; align-items: center; justify-content: center; font: inherit; font-size: 18px; color: #56647e; background: #1c2a44; border: 2px solid #0a0f18; cursor: pointer; }
+.ps-star.on { color: #ffd84a; }
+/* 배틀 화면: 타이머 · 채팅 */
+.hud-top .badge.ps-timer { font: inherit; font-size: inherit; cursor: pointer; }
+.ps-chat-btn { position: absolute; z-index: 5; left: 4px; top: 40%; width: 36px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.ps-chat-btn:active { transform: translate(2px, 2px); }
+.ps-chat-btn i { position: absolute; right: -4px; top: -4px; min-width: 14px; padding: 0 2px; font-style: normal; font-size: 10px; line-height: 14px; text-align: center; color: #fff; background: #e04838; }
+.ps-bubble { position: absolute; z-index: 6; left: 44px; top: 38%; max-width: 62%; padding: 4px 8px; font-size: 13px; line-height: 1.4; color: #111; background: #fff; border: 2px solid #10182a; box-shadow: 2px 2px 0 rgba(0, 0, 0, .4); cursor: pointer; word-break: break-word; }
+.ps-bubble small { display: block; font-size: 10.5px; color: #4a5a78; }
+.ps-sheet-bg { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .35); display: flex; align-items: flex-end; justify-content: center; }
+.ps-sheet { width: min(100%, 480px); max-height: 70vh; display: flex; flex-direction: column; gap: 6px; padding: 8px 8px calc(8px + var(--safe-bottom, 0px)); box-sizing: border-box; color: #fff; background: #141c2e; border-top: 4px solid #fff; }
+.ps-sheet-head { display: flex; align-items: center; justify-content: space-between; } .ps-sheet-head b { font-weight: normal; font-size: 16px; }
+.ps-chat-list { flex: 1; min-height: 160px; max-height: 40vh; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; padding: 8px; font-size: 13.5px; line-height: 1.5; background: #0a0f18; border: 2px solid #2a3442; word-break: break-word; }
+.ps-chat-list b { font-weight: normal; color: #7cc8ff; } .ps-chat-list b.me { color: #ffd84a; } .ps-chat-list .sys { color: #9fb0c8; font-size: 12px; }
+.ps-quick { display: flex; flex-wrap: wrap; gap: 4px; } .ps-quick .btn { font-size: 12.5px; padding: 6px 8px; min-width: 0; display: flex; align-items: center; justify-content: center; }
+.ps-quick.opts .btn { flex: 1; } .ps-quick .btn.on { outline: 2px solid #f0b020; outline-offset: -4px; }
+.ps-chat-in { display: flex; gap: 6px; } .ps-chat-in input { flex: 1; } .ps-chat-in .btn { flex: none; display: flex; align-items: center; justify-content: center; }
 .hub-pack { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 3px; }
 .hub-pack .btn { display: flex; align-items: center; justify-content: center; min-width: 0; }

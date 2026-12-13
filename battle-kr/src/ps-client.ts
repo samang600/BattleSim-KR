@@ -9,11 +9,28 @@ import { toID, speciesKo } from './data';
 const PS_WS = 'wss://sim3.psim.us/showdown/websocket';
 const wsUrl = () => { try { return localStorage.getItem('pkbkr-ps-server') || PS_WS; } catch { return PS_WS; } };
 
-export const PS_FORMATS: { id: string; name: string; sub: string; doubles: boolean }[] = [
-	{ id: 'gen9unratedrandombattle', name: '랜덤배틀 (연습)', sub: '레이팅 없음 · 싱글', doubles: false },
-	{ id: 'gen9randombattle', name: '랜덤배틀 (래더)', sub: '레이팅 있음 · 싱글', doubles: false },
-	{ id: 'gen9randomdoublesbattle', name: '랜덤 더블배틀 (래더)', sub: '레이팅 있음 · 더블', doubles: true },
+/** 서버가 알려 주는 대전 형식 하나 */
+export interface PSFormat { id: string; name: string; section: string; /** 내 팀이 필요한 형식 (랜덤배틀 등은 false) */ team: boolean; /** 상대 찾기(래더·매칭)에 나오는 형식 */ search: boolean; challenge: boolean; doubles: boolean }
+/** 형식 목록을 받기 전에 쓰는 기본값 */
+export const PS_FORMATS: PSFormat[] = [
+	{ id: 'gen9randombattle', name: '[Gen 9] Random Battle', section: 'S/V Singles', team: false, search: true, challenge: true, doubles: false },
+	{ id: 'gen9unratedrandombattle', name: '[Gen 9] Unrated Random Battle', section: 'S/V Singles', team: false, search: true, challenge: true, doubles: false },
+	{ id: 'gen9randomdoublesbattle', name: '[Gen 9] Random Doubles Battle', section: 'S/V Doubles', team: false, search: true, challenge: true, doubles: true },
 ];
+/** `|formats|,1|S/V Singles|[Gen 9] Random Battle,f|…` — ',숫자' 다음 칸이 묶음 이름, 그 뒤는 '이름,표시값(16진수)'. 표시값: 1 = 팀 없이(정해진 팀) · 2 = 상대 찾기 · 4 = 도전 */
+export function parseFormats(parts: string[]): PSFormat[] {
+	const out: PSFormat[] = []; let section = '', next = false;
+	for (const e of parts) {
+		if (!e) continue;
+		if (e.startsWith(',')) { next = true; continue; }
+		if (next) { section = e; next = false; continue; }
+		const c = e.lastIndexOf(','); const name = c > 0 ? e.slice(0, c) : e, code = c > 0 ? parseInt(e.slice(c + 1), 16) || 0 : 0;
+		out.push({ id: toID(name), name, section, team: !(code & 1), search: !!(code & 2), challenge: !!(code & 4), doubles: /doubles|vgc|2v2|triples|free-?for-?all|multi/i.test(name + ' ' + section) && !/triples|free-?for-?all|multi/i.test(name) });
+	}
+	return out;
+}
+/** 배틀 방의 채팅 한 줄 */
+export interface PSChatLine { who: string; text: string; /** 안내 줄(타이머·입장 등) */ sys?: boolean; mine?: boolean; at: number }
 
 type Side = 'p1' | 'p2';
 const other = (s: Side): Side => s === 'p1' ? 'p2' : 'p1';
@@ -37,6 +54,7 @@ export class PSClient {
 	state: 'off' | 'connecting' | 'on' | 'closed' = 'off';
 	searching = '';
 	battles = new Map<string, PSBattle>();
+	formats: PSFormat[] = PS_FORMATS;
 	private challWait: (() => void)[] = [];
 
 	connect() {
@@ -85,6 +103,7 @@ export class PSClient {
 			}
 			case 'updatesearch': { try { const s = JSON.parse(p.slice(2).join('|')); this.searching = (s.searching || [])[0] || ''; this.onChange?.(); } catch {} break; }
 			case 'nametaken': this.onPopup?.(p[3] || '그 이름은 쓸 수 없어요'); break;
+			case 'formats': { const f = parseFormats(p.slice(2)); if (f.length) { this.formats = f; this.onChange?.(); } break; }
 			case 'popup': this.onPopup?.(p.slice(2).join('|').replace(/\|\|/g, '\n')); break;
 			}
 		}
@@ -142,8 +161,14 @@ export class PSBattle {
 	private lastReq: any = null;
 	private poke: any = null;
 	private readyFns: (() => void)[] = [];
-	private timeLeft = 150000;
 	private turnStart = 0;
+	/** 채팅·안내 줄 (배틀 방) */
+	chat: PSChatLine[] = [];
+	unread = 0;
+	onChat: ((l: PSChatLine) => void) | null = null;
+	/** 서버 타이머: 켜져 있는가 · 이번 차례에 남은 내 시간(초, 받은 시각 기준) · 내 전체 시간 · 상대가 얼마 안 남았을 때 알려 준 시간 */
+	timerOn = false;
+	private tm = { turn: 0, total: 0, at: 0, opp: 0, oppAt: 0 };
 	private own = new Map<string, any>();
 	private foe = new Map<string, any>();
 	private dex: any;
@@ -193,7 +218,9 @@ export class PSBattle {
 				if (/^\[(Invalid|Unavailable) choice\]/.test(this.lastError)) { this.p1Request = this.lastReq; out.push(`|-message|선택할 수 없습니다: ${this.lastError.replace(/^\[.*?\]\s*/, '')}`); }
 				continue;
 			}
-			if (cmd === 'inactive') { const m = /(\d+) sec/.exec(p[2] || ''); if (m && toID(p[2]).startsWith(toID(this.myName))) this.timeLeft = +m[1] * 1000; continue; }
+			if (cmd === 'inactive' || cmd === 'inactiveoff') { this.timerMsg(cmd, p.slice(2).join('|')); continue; }
+			if (cmd === 'c' || cmd === 'chat' || cmd === 'c:') { const q = cmd === 'c:' ? p.slice(3) : p.slice(2); this.chatMsg(q[0] || '', q.slice(1).join('|')); continue; }
+			if ((cmd === 'j' || cmd === 'J' || cmd === 'join') && this.isReady()) { const n = (p[2] || '').replace(/^[^A-Za-z0-9가-힣]/, ''); if (n && toID(n) !== toID(this.names.p1) && toID(n) !== toID(this.names.p2)) this.say({ who: '', text: `${n} 님이 관전하러 왔습니다`, sys: true }); continue; }
 			if (cmd === 'player' && (p[2] === 'p1' || p[2] === 'p2')) { if (p[3]) this.names[p[2] as Side] = p[3]; else continue; }
 			if (cmd === 'win') { this.ended = true; this.winner = p[2]; this.turnStart = 0; }
 			if (cmd === 'tie') { this.ended = true; this.winner = ''; this.turnStart = 0; }
@@ -233,14 +260,13 @@ export class PSBattle {
 		const lines = (this.flip ? raw.map(swapTok) : raw).map(l => this.ko(l));
 		for (const l of lines) { try { this.track(l); } catch {} }
 		if (this.p1Request) { try { this.syncOwn(this.p1Request); } catch {} }
-		this.client.send(this.room, '/timer on');
 		return lines;
 	}
 	choose(choice: string): string[] | null {
 		if (this.ended) return null;
 		const rq = this.lastReq?.rqid;
 		this.client.send(this.room, `/choose ${choice}${rq ? '|' + rq : ''}`);
-		this.turnStart = 0;
+		this.turnStart = 0; this.tm.oppAt = 0;
 		this.p1Request = { wait: true, side: this.lastReq?.side };   // 서버가 다음 요청을 줄 때까지 기다림
 		return [];
 	}
@@ -249,11 +275,46 @@ export class PSBattle {
 	leave() { this.client.send('', `/leave ${this.room}`); this.client.battles.delete(this.room); }
 	dropped() { if (this.ended) return; this.ended = true; this.winner = ''; this.onDesync?.('쇼다운 서버와 연결이 끊어졌어요'); }
 	sendEmote() {}
-	beginTurn() { if (!this.turnStart && !this.ended) this.turnStart = Date.now(); }
-	timers() {
-		const used = this.turnStart ? Date.now() - this.turnStart : 0, left = Math.max(0, this.timeLeft - used);
-		return { game: left, mine: left, opp: 0, turn: null as number | null };
+	private say(l: Omit<PSChatLine, 'at'>) {
+		const line = { ...l, at: Date.now() };
+		this.chat.push(line); if (this.chat.length > 200) this.chat.shift();
+		if (!l.mine) this.unread++;
+		this.onChat?.(line);
 	}
+	private chatMsg(user: string, text: string) {
+		const name = user.replace(/^[^A-Za-z0-9가-힣]/, '').replace(/@.*$/, '');
+		if (text.startsWith('/')) { if (text.startsWith('/me ')) text = `* ${text.slice(4)}`; else if (text.startsWith('//')) text = text.slice(1); else return; }   // /log·/raw 같은 서버 명령 줄은 건너뜀
+		this.say({ who: name, text: text.slice(0, 300), mine: toID(name) === toID(this.myName) });
+	}
+	/** 서버 타이머 알림 → 시간 값과 안내 줄 */
+	private timerMsg(cmd: string, msg: string) {
+		const now = Date.now();
+		if (cmd === 'inactiveoff') { this.timerOn = false; this.say({ who: '', text: '타이머가 꺼졌습니다', sys: true }); return; }
+		let m: RegExpExecArray | null;
+		if ((m = /^Time left: (\d+) sec this turn \| (\d+) sec total/.exec(msg))) { this.timerOn = true; this.tm.turn = +m[1]; this.tm.total = +m[2]; this.tm.at = now; return; }
+		if (/^Battle timer is ON/.test(msg)) { this.timerOn = true; const by = /requested by (.+?)\)/.exec(msg); this.say({ who: '', text: `타이머가 켜졌습니다${by ? ` (${by[1]})` : ''} — 시간이 다 되면 패배`, sys: true }); return; }
+		if ((m = /^(.+) has (\d+) seconds left\.?$/.exec(msg))) {
+			this.timerOn = true;
+			if (toID(m[1]) === toID(this.myName)) { this.tm.turn = Math.min(this.tm.turn || +m[2], +m[2]); this.tm.at = now; }
+			else { this.tm.opp = +m[2]; this.tm.oppAt = now; }
+			this.say({ who: '', text: `${m[1]} 의 남은 시간 ${m[2]}초`, sys: true }); return;
+		}
+		if ((m = /^(.+) disconnected and has (\d+) seconds to reconnect/.exec(msg))) { this.say({ who: '', text: `${m[1]} 의 연결이 끊겼습니다 — ${m[2]}초 안에 돌아와야 합니다`, sys: true }); return; }
+		if ((m = /^(.+) reconnected/.exec(msg))) { this.say({ who: '', text: `${m[1]} 이(가) 돌아왔습니다`, sys: true }); return; }
+		if (msg) this.say({ who: '', text: msg.slice(0, 200), sys: true });
+	}
+	sendChat(text: string) { const t = text.replace(/[\r\n|]/g, ' ').trim().slice(0, 280); if (t && !t.startsWith('/')) this.client.send(this.room, t); }
+	/** 타이머 켜기·끄기 (끄기는 쇼다운 규칙상 켠 사람만, 래더에서는 안 될 수 있음) */
+	setTimer(on: boolean) { this.client.send(this.room, on ? '/timer on' : '/timer off'); }
+	beginTurn() { if (!this.turnStart && !this.ended) this.turnStart = Date.now(); }
+	/** 남은 시간(ms): mine = 이번 차례에 남은 내 시간(고르는 중일 때만 줄어듦) · opp = 상대가 얼마 안 남았다고 서버가 알렸을 때만(아니면 -1) */
+	psTimers() {
+		const now = Date.now(), choosing = !!this.turnStart && !this.ended;
+		const mine = this.timerOn && this.tm.at ? Math.max(0, this.tm.turn * 1000 - (choosing ? now - Math.max(this.tm.at, this.turnStart) : 0)) : -1;
+		const opp = this.timerOn && this.tm.oppAt && now - this.tm.oppAt < this.tm.opp * 1000 + 3000 && !choosing ? Math.max(0, this.tm.opp * 1000 - (now - this.tm.oppAt)) : -1;
+		return { on: this.timerOn, mine, total: this.tm.total, opp, choosing };
+	}
+	timers() { const t = this.psTimers(); return { game: Math.max(0, t.mine), mine: Math.max(0, t.mine), opp: 0, turn: null as number | null }; }
 	/** 시간 초과는 서버가 처리함 */
 	timeout() { return false; }
 

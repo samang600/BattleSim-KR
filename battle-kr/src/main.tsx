@@ -7,6 +7,7 @@ import { BattleView } from './ui/battle';
 import { TeamList, TeamEditor } from './ui/teambuilder';
 import { CalcScreen } from './ui/calc';
 import { runOnline } from './online-ui';
+import { runShowdown } from './ps-ui';
 import { runScenario } from './scenario';
 import { loadTeams as loadTeamsHome, updateRecords } from './store';
 import { runChampions } from './champions';
@@ -62,8 +63,11 @@ const ALL_BIG_MODES: { id: string; name: string; sub: string; mon: string; cls: 
 	{ id: 'sim', name: '아케이드 모드', sub: '팀을 자유롭게 짜서 타워·팩토리·팰리스·보스 러시·온라인 대전', mon: 'metagross', cls: 'sim' },
 	{ id: 'champions', name: '챔피언스 모드', sub: '스카우트하고 키워서 랭크 매치·PWT 의 정점까지', mon: 'dragonite', cls: 'champ', run: () => runChampions(TOOLS) },
 	{ id: 'scenario', name: '시나리오 모드', sub: '관동 편 — 지방을 여행하며 인물의 이야기를 따라감', mon: 'bulbasaur', cls: 'scn', tag: '제작 중', run: () => runScenario(TOOLS) },
+	{ id: 'showdown', name: '쇼다운 모드', sub: 'Pokémon Showdown 서버에 접속해 전 세계 유저와 대전·채팅', mon: 'rotom', cls: 'psd', tag: '시험판', run: () => runShowdown() },
 ];
-const BIG_MODES = ALL_BIG_MODES.filter(m => m.id !== 'scenario' || SCENARIO_ON);
+/** 쇼다운 모드는 아직 개발자 빌드에서만 */
+const SHOWDOWN_ON = typeof __DEV_BUILD__ !== 'undefined' && __DEV_BUILD__;
+const BIG_MODES = ALL_BIG_MODES.filter(m => (m.id !== 'scenario' || SCENARIO_ON) && (m.id !== 'showdown' || SHOWDOWN_ON));
 
 /** 독립 모드(챔피언스·시나리오)에서도 쓰는 공용 화면. settings 의 onTitle = 「타이틀로 돌아가기」 단추 */
 export interface ModeTools { settings: (onBack: () => void, onTitle?: () => void, extra?: SetExtra) => VNode; calc: (onBack: () => void) => VNode; book: (onBack: () => void, mode?: string) => VNode; shop: (onBack: () => void) => VNode }
