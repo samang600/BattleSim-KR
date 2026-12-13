@@ -3,6 +3,7 @@ import { h, Fragment } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Session } from '../engine';
 import { EMOTES, type RemoteSession } from '../online';
+import { lockPageScroll } from '../ios-fix';
 import { PSClock, PSChat } from '../ps-battle-ui';
 import { KoreanText, parseLine, effectInfo, type ParsedLine } from '../text';
 import { moveData, moveKo, speciesData, speciesKo, toID, abilityKo, itemKo, natureKo, STAT_SHORT, STAT_KO, typeKo, abilityDesc,
@@ -1272,6 +1273,7 @@ function typeTint(type: string) {
 	}
 
 	useEffect(() => {
+		const unlockScroll = lockPageScroll();   // 아이폰: 배틀 중 문서가 밀려 터치 위치가 어긋나지 않게
 		const s: any = setup.online ?? setup.session ?? new Session({
 			gen: setup.gen, doubles: setup.doubles, aiSkill: setup.aiSkill, inverse: !!setup.inverse,
 			...(setup.ruleId ? { ruleId: setup.ruleId } : {}), p2Auto: setup.p2Auto,
@@ -1324,7 +1326,7 @@ function typeTint(type: string) {
 			await wait(350);
 			await play(lines);
 		})();
-		return () => { deadRef.current = true; skipRef.current?.(); stopMusic(); wakeRelease.current?.(); cancelAnims(); };
+		return () => { deadRef.current = true; skipRef.current?.(); stopMusic(); wakeRelease.current?.(); cancelAnims(); unlockScroll(); };
 	}, []);
 
 	const scene = sceneRef.current;

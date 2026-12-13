@@ -6,6 +6,9 @@ declare const __APP_VERSION__: string;
 export const APP_VERSION: string = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0';
 
 export const CHANGELOG: Change[] = [
+	{ ver: '2.95.2', date: '2026-12-13', title: '아이폰: 누르는 자리 어긋남 수정', items: [
+		['fix', '아이폰 웹에서 버튼보다 아래를 눌러야 눌리던 문제를 막았어요. 또 생기면 알려 주세요.'],
+	] },
 	{ ver: '2.95.1', date: '2026-12-12', title: '아이폰: 음악을 들으며 플레이', items: [
 		['up', '아이폰 웹에서 대전을 시작해도 듣던 음악이 끊기지 않아요. 무음 스위치를 켜면 게임 소리도 꺼집니다 (설정 › 소리 › 음악과 함께).'],
 	] },

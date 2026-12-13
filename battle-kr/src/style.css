@@ -4270,3 +4270,7 @@ button.cp-ch { width: 100%; font: inherit; color: inherit; text-align: left; cur
 .ps-chat-in { display: flex; gap: 6px; } .ps-chat-in input { flex: 1; } .ps-chat-in .btn { flex: none; display: flex; align-items: center; justify-content: center; }
 .hub-pack { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 3px; }
 .hub-pack .btn { display: flex; align-items: center; justify-content: center; min-width: 0; }
+
+/* 아이폰 사파리: 배틀처럼 스크롤 없는 화면에서는 문서가 밀리지 않게 고정 (ios-fix.ts — 누르는 자리가 그림과 어긋나는 문제) */
+html.ios.no-scroll, html.ios.no-scroll body { overflow: hidden; overscroll-behavior: none; }
+html.ios.no-scroll body { position: fixed; inset: 0; width: 100%; height: auto; }

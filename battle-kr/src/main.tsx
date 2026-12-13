@@ -8,6 +8,8 @@ import { TeamList, TeamEditor } from './ui/teambuilder';
 import { CalcScreen } from './ui/calc';
 import { runOnline } from './online-ui';
 import { runShowdown } from './ps-ui';
+import { installIosFix } from './ios-fix';
+installIosFix();
 import { runScenario } from './scenario';
 import { loadTeams as loadTeamsHome, updateRecords } from './store';
 import { runChampions } from './champions';
