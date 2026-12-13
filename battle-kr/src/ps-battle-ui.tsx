@@ -9,7 +9,7 @@ export function PSClock({ b }: { b: PSBattle }) {
 	const [, tick] = useState(0);
 	useEffect(() => { const t = setInterval(() => tick(x => x + 1), 250); return () => clearInterval(t); }, []);
 	const t = b.psTimers();
-	if (b.ended) return <span class="badge">쇼다운</span>;
+	if (b.ended || b.spectate) return <span class="badge">{b.spectate ? '쇼다운 관전' : '쇼다운'}</span>;
 	if (!t.on) return <button class="badge ps-timer off" onClick={e => { e.stopPropagation(); b.setTimer(true); }}>⏱ 타이머 켜기</button>;
 	return <>
 		<span class={'badge oclock' + (t.mine >= 0 && t.mine < 30000 && t.choosing ? ' low' : '')} title="이번 차례에 남은 내 시간">⏱ {t.mine >= 0 ? mmss(t.mine) : '–:––'}</span>
@@ -61,4 +61,12 @@ export function PSChat({ b }: { b: PSBattle }) {
 			</div>
 		</div>}
 	</>;
+}
+
+/** 상대를 기다리는 동안: 보낸 선택을 거두고 다시 고르기 */
+export function PSUndo({ b }: { b: PSBattle }) {
+	const [, tick] = useState(0);
+	useEffect(() => { const t = setInterval(() => tick(x => x + 1), 250); return () => clearInterval(t); }, []);
+	if (!b.canUndo) return null;
+	return <button class="btn ps-undo" onClick={e => { e.stopPropagation(); b.undo(); }}>선택 취소 · 다시 고르기</button>;
 }

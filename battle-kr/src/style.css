@@ -4288,3 +4288,14 @@ html.ios.no-scroll body { position: fixed; inset: 0; width: 100%; height: auto; 
 .ps-chal .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; } .ps-chal b { font-weight: normal; } .ps-chal small { color: #9fb0c8; font-size: 12px; }
 .ps-chat-in .grow { flex: 1; margin: 0; text-align: left; }
 .ps-popup { white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.5; max-height: 50vh; overflow-y: auto; margin: 0 0 8px; }
+
+/* 쇼다운 모드 3단계: 탭 · 채팅 방 · 관전 · 선택 취소 */
+.ps-tabs { margin: 4px 3px 6px; } .ps-tabs button { position: relative; }
+.ps-tabs i, .ps-chip i { font-style: normal; font-size: 10px; line-height: 1; margin-left: 4px; padding: 2px 4px; color: #fff; background: #e04030; }
+.ps-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px; }
+.ps-chip { display: flex; align-items: center; justify-content: center; font: inherit; font-size: 13px; padding: 6px 8px; color: #fff; background: rgba(10, 15, 24, .72); border: 2px solid #2a3442; cursor: pointer; }
+.ps-chip:active { transform: translate(2px, 2px); } .ps-chip.on { border-color: #f0b020; } .ps-chip.add { color: #9fb0c8; }
+.ps-room-head { display: flex; align-items: center; gap: 8px; margin: 6px 3px 4px; } .ps-room-head .grow { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; } .ps-room-head b { font-weight: normal; font-size: 16px; } .ps-room-head small { color: #9fb0c8; font-size: 12px; }
+.ps-chat-list.room { margin: 0 3px 6px; height: 46vh; max-height: none; }
+.ps-scr .ps-chat-in { margin: 0 3px; } .ps-box.ps-chat-in { margin: 8px 3px; }
+.ps-undo { display: flex; align-items: center; justify-content: center; width: calc(100% - 16px); margin: 6px 8px 0; box-sizing: border-box; }

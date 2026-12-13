@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Session } from '../engine';
 import { EMOTES, type RemoteSession } from '../online';
 import { lockPageScroll } from '../ios-fix';
-import { PSClock, PSChat } from '../ps-battle-ui';
+import { PSClock, PSChat, PSUndo } from '../ps-battle-ui';
 import { KoreanText, parseLine, effectInfo, type ParsedLine } from '../text';
 import { moveData, moveKo, speciesData, speciesKo, toID, abilityKo, itemKo, natureKo, STAT_SHORT, STAT_KO, typeKo, abilityDesc,
 	itemDesc, RAW, floats, type Gen } from '../data';
@@ -1092,7 +1092,7 @@ function typeTint(type: string) {
 	}
 
 	/** 온라인: 상대(협력이면 파트너)가 고르기를 기다리는 안내 */
-	const waitMsg = () => { const who = setup.partner?.remote ? setup.partner.name : setup.p2.name; return `${who}${josaSubject(who)} 고르기를 기다리는 중…`; };
+	const waitMsg = () => { if ((setup.online as any)?.spectate) return '관전 중…'; const who = setup.partner?.remote ? setup.partner.name : setup.p2.name; return `${who}${josaSubject(who)} 고르기를 기다리는 중…`; };
 	function beginInput() {
 		setParts([]);
 		setGimmick('');
@@ -2073,6 +2073,7 @@ function typeTint(type: string) {
 				<p ref={msgRef}>{/급소에 맞았다/.test(message) ? <span class="msg-crit">{message}</span> : message}</p>
 				{phase === 'playing' && <span class="msg-arrow">▼</span>}
 			</div>
+			{psRemote && phase === 'playing' && <PSUndo b={setup.online as any} />}
 			{controls()}
 		</div>
 		{wide && sidePanel(true)}
