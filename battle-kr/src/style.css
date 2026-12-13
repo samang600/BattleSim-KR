@@ -4274,3 +4274,17 @@ button.cp-ch { width: 100%; font: inherit; color: inherit; text-align: left; cur
 /* 아이폰 사파리: 배틀처럼 스크롤 없는 화면에서는 문서가 밀리지 않게 고정 (ios-fix.ts — 누르는 자리가 그림과 어긋나는 문제) */
 html.ios.no-scroll, html.ios.no-scroll body { overflow: hidden; overscroll-behavior: none; }
 html.ios.no-scroll body { position: fixed; inset: 0; width: 100%; height: auto; }
+
+/* 쇼다운 모드 2단계: 팀 고르기 · 팀 미리보기 · 도전 */
+.ps-team { display: flex; flex-direction: column; gap: 4px; width: calc(100% - 6px); margin: 3px; padding: 8px 10px; font: inherit; color: #fff; text-align: left; background: rgba(10, 15, 24, .72); border: 2px solid #2a3442; cursor: pointer; }
+.ps-team:active { transform: translate(2px, 2px); } .ps-team.on { border-color: #f0b020; } .ps-team.off { opacity: .55; }
+.ps-team-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; } .ps-team-head b { font-weight: normal; font-size: 15px; } .ps-team-head small { color: #9fb0c8; font-size: 12px; }
+.ps-fmt-box .preview-row { display: flex; flex-wrap: wrap; }
+.ps-pv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.ps-pv-mon { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; padding: 4px 2px; font: inherit; color: #fff; background: rgba(255, 255, 255, .05); border: 2px solid #2a3442; }
+.ps-pv-mon small { font-size: 12px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ps-pv-mon.pick { cursor: pointer; } .ps-pv-mon.pick:active { transform: translate(2px, 2px); } .ps-pv-mon.on { border-color: #f0b020; background: rgba(240, 176, 32, .16); }
+.ps-pv-mon i { position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 12px; line-height: 1; color: #1a1408; background: #f0b020; }
+.ps-chal .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; } .ps-chal b { font-weight: normal; } .ps-chal small { color: #9fb0c8; font-size: 12px; }
+.ps-chat-in .grow { flex: 1; margin: 0; text-align: left; }
+.ps-popup { white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.5; max-height: 50vh; overflow-y: auto; margin: 0 0 8px; }
