@@ -6,6 +6,9 @@ declare const __APP_VERSION__: string;
 export const APP_VERSION: string = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0';
 
 export const CHANGELOG: Change[] = [
+	{ ver: '2.97.0', date: '2026-12-16', title: '커스텀 기술: 기존 기술을 바탕으로', items: [
+		['new', '커스텀 기술을 만들 때 기존 기술을 바탕으로 골라, 그 효과와 연출을 그대로 둔 채 타입·수치를 고치거나 효과를 더할 수 있어요 (예: 물타입 유턴).'],
+	] },
 	{ ver: '2.96.0', date: '2026-12-16', title: '커스텀 특성: 기존 특성 합치기', items: [
 		['new', '커스텀 특성을 만들 때 기존 특성을 최대 3개까지 가져와 합치고, 그 위에 효과를 더 얹을 수 있어요 (예: 위협 + 근성).'],
 	] },

@@ -256,6 +256,8 @@ export function registerCustomAbilities(table: { [id: string]: any }) {
 }
 /** 커스텀 기술(custom-move.ts)도 같은 식으로 */
 export const CUSTOM_MOVES: { [id: string]: any } = {};
+/** 엔진의 기존 기술 데이터 (커스텀 기술의 바탕) */
+export const baseMove = (id: string): any => { const m = (base_moves as any).Moves[id]; return m && !/^custommove\d+$/.test(id) ? m : null; };
 export function registerCustomMoves(table: { [id: string]: any }) {
 	const M: any = (base_moves as any).Moves;
 	for (const id of Object.keys(CUSTOM_MOVES)) { delete CUSTOM_MOVES[id]; delete M[id]; }

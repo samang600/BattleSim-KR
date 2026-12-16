@@ -149,7 +149,7 @@ export function CustomHub({ onBack, tab0 = 'trainer' }: { onBack: () => void; ta
 		{tab === 'move' && <>
 			<p class="muted small">타입·분류·위력·추가 효과를 정한 기술입니다. 치트 팀의 포켓몬에게 가르칠 수 있어요. ({mvs.length}/{CMOVE_MAX})</p>
 			<div class="option-list">{mvs.map(c => { const d = moveData(c.id, 9); return <Row icon={d ? <TypeBadge type={d.type} small /> : null} title={c.n} desc={d ? `${d.category === 'Status' ? '변화' : d.category === 'Physical' ? '물리' : '특수'}${d.category === 'Status' ? '' : ` · 위력 ${d.basePower || '—'}`} · 명중 ${d.accuracy || '—'} · ${d.desc}` : ''} onClick={() => setEd({ k: 'move', v: c })} />; })}
-				<Add title="커스텀 기술 만들기" desc="수치·성질·추가 효과를 정합니다" disabled={mvs.length >= CMOVE_MAX} onClick={() => setEd({ k: 'move', v: newCMove() })} /></div></>}
+				<Add title="커스텀 기술 만들기" desc="기존 기술을 바탕으로 고치거나 새로 정합니다" disabled={mvs.length >= CMOVE_MAX} onClick={() => setEd({ k: 'move', v: newCMove() })} /></div></>}
 		{tab === 'sprite' && <>
 			<p class="muted small">기존 포켓몬의 그림을 내 그림으로 바꿉니다. 앞모습·뒷모습(색이 다른 모습도)을 따로 넣을 수 있고, 배틀·팀 화면에 모두 적용돼요.</p>
 			<div class="option-list">{sprs.map(sid => { const id = speciesOfSprite(sid); return <Row icon={<span class="mg-pair"><Sprite species={id} gen={9} size={40} anim={false} /><Sprite species={id} gen={9} size={40} anim={false} back /></span>}

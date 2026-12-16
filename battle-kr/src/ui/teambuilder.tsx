@@ -14,7 +14,7 @@ import { loadFakemon, saveFakemon, newFakemon, deleteFakemon, fakemonUses, isFak
 import { megasOf, CMEGA_PER, stoneIdOf, type CMega } from '../custom-mega';
 import { CustomHub, CMegaEditor, startCMega } from '../custom-hub';
 import { loadCAbilities, saveCAbilities, newCAbility, newRule, autoDesc, whenText, whatText, effDef, EFFECTS, WHENS, FLAGS, EFFS, CATS, HPS, STATUSES, WEATHERS, TERRAINS, STATS as CSTATS, BATTLE_STATS, CAB_MAX, RULE_MAX, BASE_MAX, basesOf, canBase, type CAbility, type CRule, type When } from '../custom-ability';
-import { loadCMoves, saveCMoves, newCMove, newMFx, mfxDef, mfxText, autoMoveDesc, tidyMove, MFX, TARGETS, MOVE_FLAGS, CMOVE_MAX, MFX_MAX, type CMove, type MFx } from '../custom-move';
+import { loadCMoves, saveCMoves, newCMove, newMFx, mfxDef, mfxText, autoMoveDesc, tidyMove, MFX, TARGETS, MOVE_FLAGS, CMOVE_MAX, MFX_MAX, canBaseMove, fromBase, baseTargetLocked, type CMove, type MFx } from '../custom-move';
 import { makeUserSprite, putUserSprites, removeUserSprite, getUserSprite } from '../user-sprites';
 
 // 초성 검색
@@ -638,7 +638,8 @@ export function AbilityPicker({ onPick }: { onPick: (id: string) => void }) {
 export function CMoveEditor({ m: m0, gen, onDone }: { m: CMove; gen: Gen; onDone: () => void }) {
 	const isNew = !loadCMoves().some(x => x.id === m0.id);
 	const [m, setM] = useState<CMove>(() => JSON.parse(JSON.stringify(m0)));
-	const [open, setOpen] = useState<number | null>(null), [pickAn, setPickAn] = useState(false);
+	const [open, setOpen] = useState<number | null>(null), [pickAn, setPickAn] = useState(false), [pickBase, setPickBase] = useState(false);
+	const baseInfo: any = m.base && canBaseMove(m.base) ? (RAW.moves as any)[m.base] : null, tLock = baseTargetLocked(m);
 	const up = (p: Partial<CMove>) => setM({ ...m, ...p });
 	const st = m.cat === 'Status';
 	const setFx = (i: number, f: MFx) => { const fx = m.fx.slice(); fx[i] = f; up({ fx }); };
@@ -650,22 +651,28 @@ export function CMoveEditor({ m: m0, gen, onDone }: { m: CMove; gen: Gen; onDone
 	const sel = (v: string | undefined, opts: [string, string][], on: (v: string) => void) => <select value={v || ''} onChange={e => on((e.target as HTMLSelectElement).value)}>{opts.map(([k, l]) => <option value={k}>{l}</option>)}</select>;
 	const numIn = (v: number | undefined, on: (n: number) => void, min: number, max: number) => <input class="ca-num" type="number" min={min} max={max} value={v ?? ''} onInput={e => { const x = parseInt((e.target as HTMLInputElement).value, 10); if (!isNaN(x)) on(Math.max(min, Math.min(max, x))); }} />;
 	if (pickAn) return <><p class="muted small">연출(애니메이션·효과음)을 빌릴 기술을 골라 주세요.</p><MovePicker gen={gen} species="" current={[]} onPick={id => { up({ an: id }); setPickAn(false); }} all={false} pool /></>;
+	if (pickBase) return <><p class="muted small">바탕으로 삼을 기존 기술을 골라 주세요. 그 기술의 수치·고유 효과·연출을 가져옵니다.</p><MovePicker gen={gen} species="" current={[]} onPick={id => { if (!canBaseMove(id)) { toast('이 기술은 바탕으로 쓸 수 없어요'); return; } setM(fromBase(m, id)); setOpen(null); setPickBase(false); }} all={false} pool /></>;
 	const fxOpts = MFX.filter(x => x.only !== (st ? 'attack' : 'status'));
 	const seg = <K extends string>(items: [K, string][], v: K, on: (k: K) => void) => <div class="seg">{items.map(([k, l]) => <button class={v === k ? 'on' : ''} onClick={() => on(k)}>{l}</button>)}</div>;
 	return <div class="ca-ed">
 		<label class="field-label">이름<input value={m.n} maxLength={12} onInput={e => up({ n: (e.target as HTMLInputElement).value })} /></label>
 		<label class="field-label">설명 <small class="muted">비워 두면 자동으로 만듭니다</small><input value={m.d || ''} maxLength={80} placeholder={autoMoveDesc(tidyMove(m))} onInput={e => up({ d: (e.target as HTMLInputElement).value })} /></label>
+		<h3 class="sec">바탕 기술 <small class="muted">기존 기술의 효과·연출을 가져와 고침</small></h3>
+		{baseInfo && <div class="mk-fx"><div class="mk-fx-head ca-base"><span class="mk-chip what">{baseInfo.n}</span><small>{baseInfo.d}</small></div>
+			<button class="mk-x" aria-label="바탕 기술 빼기" onClick={() => up({ base: undefined })}><i /></button></div>}
+		<button class="btn mk-add" onClick={() => setPickBase(true)}>{baseInfo ? '다른 기술로 바꾸기' : '＋ 기존 기술을 바탕으로'}</button>
+		{baseInfo && <p class="muted small">바탕 기술의 고유 효과는 그대로 남고, 아래에서 고친 타입·수치와 추가 효과가 덮어쓰거나 더해집니다. 위력이 상황에 따라 정해지는 기술은 위력 칸이 적용되지 않아요.</p>}
 		<h3 class="sec">타입</h3>
 		<div class="type-filter fk-types">{ALL_TYPES.filter(t => t !== 'Stellar').map(t => <button class={m.type === t ? 'on' : ''} onClick={() => up({ type: t })}><TypeBadge type={t} small /></button>)}</div>
 		<h3 class="sec">기본 수치</h3>
-		<div class="set-row"><span>분류</span>{seg([['Physical', '물리'], ['Special', '특수'], ['Status', '변화']], m.cat, k => up({ cat: k, fx: m.fx.filter(f => mfxDef(f.k)?.only !== (k === 'Status' ? 'attack' : 'status')) }))}</div>
+		<div class="set-row"><span>분류</span>{seg([['Physical', '물리'], ['Special', '특수'], ['Status', '변화']], m.cat, k => { if (baseInfo && (k === 'Status') !== st) { toast('바탕 기술이 있으면 공격 기술과 변화 기술 사이는 바꿀 수 없어요'); return; } up({ cat: k, fx: m.fx.filter(f => mfxDef(f.k)?.only !== (k === 'Status' ? 'attack' : 'status')) }); })}</div>
 		<div class="mk-nums">
 			<label class="mk-num"><span>위력</span>{st ? <input value="—" disabled /> : numIn(m.bp, n => up({ bp: n }), 1, 250)}</label>
 			<label class="mk-num"><span>명중 <small>(0=필중)</small></span>{numIn(m.acc, n => up({ acc: n }), 0, 100)}</label>
 			<label class="mk-num"><span>PP</span>{numIn(m.pp, n => up({ pp: n }), 1, 40)}</label>
 			<label class="mk-num"><span>우선도</span>{numIn(m.pri, n => up({ pri: n }), -7, 5)}</label>
 		</div>
-		<div class="set-row"><span>대상</span>{seg(TARGETS, m.target, k => up({ target: k }))}</div>
+		<div class="set-row"><span>대상</span>{tLock ? <small class="muted">바탕 기술 그대로</small> : seg(TARGETS, m.target, k => up({ target: k }))}</div>
 		<div class="mk-flags">{MOVE_FLAGS.map(([k, l]) => <label class="check"><input type="checkbox" checked={m.flags.includes(k)} onChange={() => up({ flags: m.flags.includes(k) ? m.flags.filter(x => x !== k) : [...m.flags, k] })} /> {l} 기술</label>)}
 			{!st && <label class="check"><input type="checkbox" checked={!!m.crit} onChange={() => up({ crit: !m.crit })} /> 반드시 급소</label>}</div>
 		<h3 class="sec">추가 효과 <small class="muted">{m.fx.length}/{MFX_MAX} (눌러서 고침)</small></h3>
