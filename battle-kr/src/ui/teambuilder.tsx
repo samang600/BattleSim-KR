@@ -13,7 +13,7 @@ import { SetCard } from './screens';
 import { loadFakemon, saveFakemon, newFakemon, deleteFakemon, fakemonUses, isFakemon, FAKEMON_MAX, FK_SETS, FK_LEGEND_BST, type Fakemon } from '../fakemon';
 import { megasOf, CMEGA_PER, stoneIdOf, type CMega } from '../custom-mega';
 import { CustomHub, CMegaEditor, startCMega } from '../custom-hub';
-import { loadCAbilities, saveCAbilities, newCAbility, newRule, autoDesc, whenText, whatText, effDef, EFFECTS, WHENS, FLAGS, EFFS, CATS, HPS, STATUSES, WEATHERS, TERRAINS, STATS as CSTATS, BATTLE_STATS, CAB_MAX, RULE_MAX, type CAbility, type CRule, type When } from '../custom-ability';
+import { loadCAbilities, saveCAbilities, newCAbility, newRule, autoDesc, whenText, whatText, effDef, EFFECTS, WHENS, FLAGS, EFFS, CATS, HPS, STATUSES, WEATHERS, TERRAINS, STATS as CSTATS, BATTLE_STATS, CAB_MAX, RULE_MAX, BASE_MAX, basesOf, canBase, type CAbility, type CRule, type When } from '../custom-ability';
 import { loadCMoves, saveCMoves, newCMove, newMFx, mfxDef, mfxText, autoMoveDesc, tidyMove, MFX, TARGETS, MOVE_FLAGS, CMOVE_MAX, MFX_MAX, type CMove, type MFx } from '../custom-move';
 import { makeUserSprite, putUserSprites, removeUserSprite, getUserSprite } from '../user-sprites';
 
@@ -691,9 +691,13 @@ export function CAbilityEditor({ a: a0, onDone }: { a: CAbility; onDone: () => v
 	const isNew = !loadCAbilities().some(x => x.id === a0.id);
 	const [a, setA] = useState<CAbility>(() => JSON.parse(JSON.stringify(a0)));
 	const [open, setOpen] = useState<number | null>(isNew ? 0 : null);
+	const bases = basesOf(a);
+	const [bq, setBq] = useState<string | null>(null);
+	const AB: any = RAW.abilities;
+	const bfound = bq === null ? [] : Object.keys(AB).filter(id => canBase(id) && !bases.includes(id) && (!bq.trim() || matches(bq, AB[id].n, id))).sort((x, y) => AB[x].n.localeCompare(AB[y].n, 'ko')).slice(0, 40);
 	const setRule = (i: number, r: CRule) => { const rules = a.rules.slice(); rules[i] = r; setA({ ...a, rules }); };
-	const done = () => { const n = a.n.trim().slice(0, 12); if (!n) { toast('이름을 넣어 주세요'); return; } if (!a.rules.length) { toast('효과를 하나 이상 넣어 주세요'); return; }
-		const list = loadCAbilities(), i = list.findIndex(x => x.id === a.id), g = { ...a, n, d: a.d?.trim() || undefined };
+	const done = () => { const n = a.n.trim().slice(0, 12); if (!n) { toast('이름을 넣어 주세요'); return; } if (!a.rules.length && !bases.length) { toast('바탕 특성이나 효과를 하나 이상 넣어 주세요'); return; }
+		const list = loadCAbilities(), i = list.findIndex(x => x.id === a.id), g = { ...a, n, d: a.d?.trim() || undefined, base: bases.length ? bases : undefined };
 		if (i >= 0) list[i] = g; else list.push(g);
 		saveCAbilities(list); toast(`${n} ${isNew ? '만들었습니다' : '저장했습니다'}`); onDone(); };
 	const del = async () => { if (!(await confirmBox('커스텀 특성 지우기', `${a.n}${'\n'}이 특성을 지닌 포켓몬은 특성이 없는 것처럼 싸우게 됩니다. 정말 지울까요?`, '지운다', '그만두기'))) return; saveCAbilities(loadCAbilities().filter(x => x.id !== a.id)); onDone(); };
@@ -724,7 +728,14 @@ export function CAbilityEditor({ a: a0, onDone }: { a: CAbility; onDone: () => v
 	return <div class="ca-ed">
 		<label class="field-label">이름<input value={a.n} maxLength={12} onInput={e => setA({ ...a, n: (e.target as HTMLInputElement).value })} /></label>
 		<label class="field-label">설명 <small class="muted">비워 두면 효과에서 자동으로 만듭니다</small><input value={a.d || ''} maxLength={80} placeholder={autoDesc(a)} onInput={e => setA({ ...a, d: (e.target as HTMLInputElement).value })} /></label>
-		<h3 class="sec">효과 <small class="muted">{a.rules.length}/{RULE_MAX} · 언제 → 무엇을 (눌러서 고침)</small></h3>
+		<h3 class="sec">바탕 특성 <small class="muted">{bases.length}/{BASE_MAX} · 기존 특성을 가져와 합침</small></h3>
+		{bases.map(id => <div class="mk-fx"><div class="mk-fx-head ca-base"><span class="mk-chip what">{AB[id].n}</span><small>{AB[id].d}</small></div>
+			<button class="mk-x" aria-label="이 바탕 특성 빼기" onClick={() => setA({ ...a, base: bases.filter(x => x !== id) })}><i /></button></div>)}
+		{bq === null ? <button class="btn mk-add" disabled={bases.length >= BASE_MAX} onClick={() => setBq('')}>＋ 기존 특성 가져오기</button> : <div class="ca-pick">
+			<div class="ca-pick-top"><input class="search" value={bq} placeholder="특성 이름 검색" onInput={e => setBq((e.target as HTMLInputElement).value)} /><button class="btn small" onClick={() => setBq(null)}>닫기</button></div>
+			<div class="ca-pick-list">{bfound.map(id => <button onClick={() => { setA({ ...a, base: [...bases, id] }); setBq(null); }}><b>{AB[id].n}</b><small>{AB[id].d}</small></button>)}{!bfound.length && <p class="muted">해당하는 특성이 없어요</p>}</div>
+		</div>}
+		<h3 class="sec">추가 효과 <small class="muted">{a.rules.length}/{RULE_MAX} · 언제 → 무엇을 (눌러서 고침)</small></h3>
 		{a.rules.map((r, i) => { const [n, v] = whatText(r); return <div class={'mk-fx' + (open === i ? ' open' : '')}>
 			<button class="mk-fx-head" onClick={() => setOpen(open === i ? null : i)}><span class="mk-chip when">{whenText(r)}</span><i class="mk-arrow" /><span class="mk-chip what">{n}</span>{v && <b class="mk-val">{v}</b>}</button>
 			<button class="mk-x" aria-label="이 효과 지우기" onClick={() => { setA({ ...a, rules: a.rules.filter((_, k) => k !== i) }); setOpen(null); }}><i /></button>

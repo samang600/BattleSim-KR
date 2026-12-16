@@ -145,7 +145,7 @@ export function CustomHub({ onBack, tab0 = 'trainer' }: { onBack: () => void; ta
 		{tab === 'ability' && <>
 			<p class="muted small">「언제 · 조건 → 무엇을」 규칙으로 만드는 특성입니다. 치트 팀의 포켓몬, 커스텀 포켓몬·메가진화에 줄 수 있어요. ({abs.length}/{CAB_MAX})</p>
 			<div class="option-list">{abs.map(a => <Row icon={<b class="hub-star">★</b>} title={a.n} desc={abilityDesc(a.id)} onClick={() => setEd({ k: 'ability', v: a })} />)}
-				<Add title="커스텀 특성 만들기" desc="발동 시점·조건·효과를 조합합니다" disabled={abs.length >= CAB_MAX} onClick={() => setEd({ k: 'ability', v: newCAbility() })} /></div></>}
+				<Add title="커스텀 특성 만들기" desc="기존 특성을 가져와 합치거나 효과를 조합합니다" disabled={abs.length >= CAB_MAX} onClick={() => setEd({ k: 'ability', v: newCAbility() })} /></div></>}
 		{tab === 'move' && <>
 			<p class="muted small">타입·분류·위력·추가 효과를 정한 기술입니다. 치트 팀의 포켓몬에게 가르칠 수 있어요. ({mvs.length}/{CMOVE_MAX})</p>
 			<div class="option-list">{mvs.map(c => { const d = moveData(c.id, 9); return <Row icon={d ? <TypeBadge type={d.type} small /> : null} title={c.n} desc={d ? `${d.category === 'Status' ? '변화' : d.category === 'Physical' ? '물리' : '특수'}${d.category === 'Status' ? '' : ` · 위력 ${d.basePower || '—'}`} · 명중 ${d.accuracy || '—'} · ${d.desc}` : ''} onClick={() => setEd({ k: 'move', v: c })} />; })}

@@ -12,10 +12,13 @@ export type When = 'start' | 'end' | 'use' | 'hit' | 'afterhit' | 'ko' | 'always
 export interface MoveFilter { type?: string; cat?: 'Physical' | 'Special' | 'Status'; flag?: string; eff?: 'super' | 'notsuper' | 'resist' | 'neutral'; bp?: number }
 export interface StateCond { hp?: 'full' | 'half' | 'third' | 'quarter'; st?: 'any' | 'none' | string; wx?: string; tr?: string; ni?: boolean }
 export interface CRule { w: When; f?: MoveFilter; s?: StateCond; e: string; /** 능력·타입·상태이상·날씨·필드 */ a?: string; /** 배율·랭크·% */ n?: number; /** 확률 % */ c?: number }
-export interface CAbility { id: string; n: string; d?: string; rules: CRule[] }
+export interface CAbility { id: string; n: string; d?: string; rules: CRule[]; /** 바탕으로 삼는 기존 특성 id 들 — 그 효과를 그대로 지니고, rules 는 거기에 더해짐 */ base?: string[] }
 
 const KEY = 'cabilities';
-export const CAB_MAX = 60, RULE_MAX = 4;
+export const CAB_MAX = 60, RULE_MAX = 4, BASE_MAX = 3;
+/** 바탕으로 고를 수 있는 기존 특성인가 */
+export const canBase = (id: string) => { const a: any = (RAW.abilities as any)[id]; return !!a && !a.cu && id !== 'noability'; };
+export const basesOf = (a: CAbility) => (a.base || []).filter(canBase).slice(0, BASE_MAX);
 export const loadCAbilities = (): CAbility[] => load<CAbility[]>(KEY, []).filter(a => a && /^customability\d+$/.test(a.id) && Array.isArray(a.rules));
 export const isCAbility = (id: string) => /^customability\d+$/.test(toID(id));
 
@@ -86,7 +89,9 @@ export function whatText(r: CRule): [string, string] {
 	return [name, v];
 }
 export function autoDesc(a: CAbility) {
-	return a.rules.map(r => { const [n, v] = whatText(r); return `${whenText(r)} ${n}${v ? ' ' + v : ''}.`; }).join(' ') || '효과 없음.';
+	const b = basesOf(a).map(id => `「${(RAW.abilities as any)[id].n}」`).join(' + ');
+	const r = a.rules.map(r => { const [n, v] = whatText(r); return `${whenText(r)} ${n}${v ? ' ' + v : ''}.`; }).join(' ');
+	return [b ? `${b}의 효과.` : '', r].filter(Boolean).join(' ') || '효과 없음.';
 }
 
 // ── 앱 데이터·엔진에 반영 ──
@@ -143,7 +148,7 @@ function buildAbility(a: CAbility): any {
 		else if (r.e === 'hurt' && foe) b.damage(foe.baseMaxhp * (r.n || 12) / 100, foe, self);
 		else if (r.e === 'inflict' && foe) { if (b.randomChance(Math.max(1, Math.min(100, r.c || 100)), 100)) foe.trySetStatus(r.a || 'par', self); }
 	};
-	const ab: any = { name: 'Custom Ability ' + a.id.slice(13), num: 9000 + +a.id.slice(13), flags: {}, rating: 3 };
+	const ab: any = { name: 'Custom Ability ' + a.id.slice(13), num: 9000 + +a.id.slice(13), flags: {}, rating: 3, kbase: basesOf(a) };
 	if (of('start').length) ab.onStart = function (this: any, pk: any) { let shown = false; for (const r of of('start')) if (state(this, pk, r.s)) { if (!shown && (r.e === 'foeboost')) { this.add('-ability', pk, ab.name, 'boost'); shown = true; } run(this, r, pk); } };
 	if (of('end').length) { ab.onResidualOrder = 28; ab.onResidualSubOrder = 2; ab.onResidual = function (this: any, pk: any) { if (!pk.hp) return; for (const r of of('end')) if (state(this, pk, r.s)) run(this, r, pk); }; }
 	if (of('ko').length) ab.onSourceAfterFaint = function (this: any, _l: number, _t: any, source: any, effect: any) { if (effect && effect.effectType === 'Move') for (const r of of('ko')) if (state(this, source, r.s)) run(this, r, source); };

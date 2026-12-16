@@ -4,6 +4,7 @@
  * 전역 `require` 를 흉내 내 경로 → 모듈을 돌려준다.
  */
 import * as base_abilities from '../../../data/abilities';
+import { Pokemon } from '../../../sim/pokemon';
 import * as base_aliases from '../../../data/aliases';
 import * as base_conditions from '../../../data/conditions';
 import * as base_formatsdata from '../../../data/formats-data';
@@ -200,10 +201,58 @@ export function registerCustomMegas(list: { id: string; name: string; base: stri
 }
 /** 커스텀 특성(custom-ability.ts)을 엔진 도감에: 기본 특성 표에 넣어 두고, 이미 읽은 도감은 engine.ts 가 배틀 직전에 맞춤 */
 export const CUSTOM_ABILITIES: { [id: string]: any } = {};
+/** 커스텀 특성이 바탕으로 삼은 기존 특성들 (id → 기존 특성 id 들). `hasAbility` 가 바탕 특성도 지닌 것으로 답하게 함 */
+export const CUSTOM_BASES: { [id: string]: string[] } = {};
+const AB_META = new Set(['name', 'num', 'rating', 'desc', 'shortDesc', 'gen', 'isNonstandard', 'inherit', 'flags', 'kbase']);
+/** 여러 특성의 같은 이벤트를 차례로 부름: 막는 답(null·false)이 나오면 거기서 끝, 숫자를 고쳐 돌려주면 다음 것에 그 값을 넘김 */
+function composeHandlers(fns: Function[]) {
+	if (fns.length === 1) return fns[0];
+	return function (this: any, ...args: any[]) {
+		let ret: any;
+		for (const f of fns) {
+			const r = f.apply(this, args);
+			if (r === null || r === false) return r;
+			if (r !== undefined) { ret = r; if (typeof args[0] === 'number' && typeof r === 'number') args[0] = r; }
+		}
+		return ret;
+	};
+}
+/** 바탕 특성들(기존 특성)의 효과 + 직접 만든 규칙(own) → 특성 하나 */
+function mergeAbility(own: any, bases: string[], A: any): any {
+	const parts = [...bases.map(id => A[id]).filter(Boolean), own];
+	if (parts.length === 1) return own;
+	const out: any = { ...own, flags: {} }, fns: { [k: string]: Function[] } = {};
+	for (const k of Object.keys(out)) if (typeof out[k] === 'function') delete out[k];
+	for (const part of parts) {
+		Object.assign(out.flags, part.flags || {});
+		for (const k of Object.keys(part)) {
+			if (AB_META.has(k)) continue;
+			if (typeof part[k] === 'function') (fns[k] ||= []).push(part[k]);
+			else if (part === own || out[k] === undefined) out[k] = part[k];
+		}
+	}
+	for (const k in fns) out[k] = composeHandlers(fns[k]);
+	return out;
+}
+let hasAbilityPatched = false;
+function patchHasAbility() {
+	if (hasAbilityPatched) return; hasAbilityPatched = true;
+	const P: any = Pokemon.prototype, orig = P.hasAbility;
+	P.hasAbility = function (this: any, ability: string | string[]) {
+		if (orig.call(this, ability)) return true;
+		const bases = CUSTOM_BASES[this.ability]; if (!bases) return false;
+		const ids = (Array.isArray(ability) ? ability : [ability]).map(x => String(x).toLowerCase().replace(/[^a-z0-9]+/g, ''));
+		return ids.some(id => bases.includes(id)) && !this.ignoringAbility();
+	};
+}
 export function registerCustomAbilities(table: { [id: string]: any }) {
 	const A: any = (base_abilities as any).Abilities;
-	for (const id of Object.keys(CUSTOM_ABILITIES)) { delete CUSTOM_ABILITIES[id]; delete A[id]; }
-	for (const id in table) CUSTOM_ABILITIES[id] = A[id] = table[id];
+	for (const id of Object.keys(CUSTOM_ABILITIES)) { delete CUSTOM_ABILITIES[id]; delete A[id]; delete CUSTOM_BASES[id]; }
+	for (const id in table) {
+		const bases: string[] = (table[id].kbase || []).filter((b: string) => A[b] && !/^customability\d+$/.test(b));
+		if (bases.length) { CUSTOM_BASES[id] = bases; patchHasAbility(); }
+		CUSTOM_ABILITIES[id] = A[id] = mergeAbility(table[id], bases, A);
+	}
 }
 /** 커스텀 기술(custom-move.ts)도 같은 식으로 */
 export const CUSTOM_MOVES: { [id: string]: any } = {};

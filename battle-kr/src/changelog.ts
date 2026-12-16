@@ -6,6 +6,9 @@ declare const __APP_VERSION__: string;
 export const APP_VERSION: string = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0';
 
 export const CHANGELOG: Change[] = [
+	{ ver: '2.96.0', date: '2026-12-16', title: '커스텀 특성: 기존 특성 합치기', items: [
+		['new', '커스텀 특성을 만들 때 기존 특성을 최대 3개까지 가져와 합치고, 그 위에 효과를 더 얹을 수 있어요 (예: 위협 + 근성).'],
+	] },
 	{ ver: '2.95.2', date: '2026-12-13', title: '아이폰: 누르는 자리 어긋남 수정', items: [
 		['fix', '아이폰 웹에서 버튼보다 아래를 눌러야 눌리던 문제를 막았어요. 또 생기면 알려 주세요.'],
 	] },
