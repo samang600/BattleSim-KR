@@ -3,19 +3,20 @@
  *  각 편집 화면은 원래 있던 것(custom-trainers.tsx · ui/teambuilder.tsx · ui/user-sprites.tsx)을 그대로 쓰고, 메가진화 편집(CMegaEditor)만 여기 있음. */
 import { h, Fragment } from 'preact';
 import { useState } from 'preact/hooks';
-import { ask, Screen, Modal, toast, confirmBox, MiniSprite, Sprite, TypeBadge } from './ui/core';
-import { RAW, ALL_TYPES, STATS, STAT_SHORT, abilityKo, abilityDesc, moveData, speciesKo, spriteId, toID } from './data';
+import { ask, Screen, Modal, toast, confirmBox, MiniSprite, Sprite, TypeBadge, ItemIcon } from './ui/core';
+import { RAW, ALL_TYPES, STATS, STAT_SHORT, abilityKo, abilityDesc, itemDesc, moveData, speciesKo, spriteId, toID } from './data';
 import { loadCTrainers, CT_MAX, ctLabel, ctDesc, CTIcon, CTrainerEditor, commitCTrainer, type CTrainer } from './custom-trainers';
 import { loadFakemon, newFakemon, FAKEMON_MAX, type Fakemon } from './fakemon';
 import { loadCAbilities, newCAbility, CAB_MAX, type CAbility } from './custom-ability';
 import { loadCMoves, newCMove, CMOVE_MAX, type CMove } from './custom-move';
 import { loadCMegas, saveCMegas, newCMega, deleteCMega, megasOf, canMegaBase, cmegaBaseStats, CMEGA_MAX, CMEGA_PER, CMEGA_BONUS, type CMega } from './custom-mega';
-import { FakemonEditor, CMoveEditor, CAbilityEditor, SpeciesPicker, AbilityPicker } from './ui/teambuilder';
+import { FakemonEditor, CMoveEditor, CAbilityEditor, CItemEditor, SpeciesPicker, AbilityPicker } from './ui/teambuilder';
+import { loadCItems, newCItem, CITEM_ON, CITEM_MAX, IBASE_MAX, type CItem } from './custom-item';
 import { UserSpritesModal } from './ui/user-sprites';
 import { getUserSprite, listUserSprites, makeUserSprite, putUserSprites, removeUserSprite } from './user-sprites';
 
-export type HubTab = 'trainer' | 'mon' | 'mega' | 'ability' | 'move' | 'sprite';
-const TABS: [HubTab, string][] = [['trainer', '트레이너'], ['mon', '포켓몬'], ['mega', '메가진화'], ['ability', '특성'], ['move', '기술'], ['sprite', '그림']];
+export type HubTab = 'trainer' | 'mon' | 'mega' | 'ability' | 'move' | 'item' | 'sprite';
+const TABS: [HubTab, string][] = [['trainer', '트레이너'], ['mon', '포켓몬'], ['mega', '메가진화'], ['ability', '특성'], ['move', '기술'], ...(CITEM_ON ? [['item', '도구'] as [HubTab, string]] : []), ['sprite', '그림']];
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 /** 내 그림으로 바꾼 기존 포켓몬 (커스텀 포켓몬·커스텀 메가진화에 넣은 그림은 제외) */
 const changedSprites = () => [...new Set(listUserSprites().map(k => k.replace(/-back|-shiny/g, '')))].filter(k => !/^(fakemon|custommega)\d+$/.test(k));
@@ -98,7 +99,7 @@ export function startCMega(base: string): CMega | null {
 	return newCMega(id);
 }
 
-type Edit = { k: 'trainer'; v: CTrainer | null } | { k: 'mon'; v: Fakemon } | { k: 'mega'; v: CMega } | { k: 'megaBase' } | { k: 'ability'; v: CAbility } | { k: 'move'; v: CMove } | { k: 'sprite'; v: string | null };
+type Edit = { k: 'trainer'; v: CTrainer | null } | { k: 'mon'; v: Fakemon } | { k: 'mega'; v: CMega } | { k: 'megaBase' } | { k: 'ability'; v: CAbility } | { k: 'move'; v: CMove } | { k: 'item'; v: CItem } | { k: 'sprite'; v: string | null };
 const Row = ({ icon, title, desc, onClick, btn = '편집' }: { icon: any; title: any; desc: any; onClick: () => void; btn?: string }) =>
 	<button class="option" onClick={onClick}><span class="opt-icon hub-ic">{icon}</span><span class="opt-body"><b>{title}</b><small>{desc}</small></span><span class="btn small">{btn}</span></button>;
 const Add = ({ title, desc, onClick, disabled }: { title: string; desc: string; onClick: () => void; disabled?: boolean }) =>
@@ -117,9 +118,10 @@ export function CustomHub({ onBack, tab0 = 'trainer' }: { onBack: () => void; ta
 	if (ed?.k === 'mega') return <CMegaEditor m={ed.v} onBack={back} />;
 	if (ed?.k === 'megaBase') return <SpeciesPicker gen={9} exclude={[]} cheat title="메가진화할 포켓몬" onBack={back} onPick={id => { const m = startCMega(id); if (m) setEd({ k: 'mega', v: m }); }} />;
 	if (ed?.k === 'ability') return <Screen top title="커스텀 특성" onBack={back}><CAbilityEditor a={ed.v} onDone={back} /></Screen>;
+	if (ed?.k === 'item') return <Screen top title="커스텀 도구" onBack={back}><CItemEditor it={ed.v} onDone={back} /></Screen>;
 	if (ed?.k === 'move') return <Screen top title="커스텀 기술" onBack={back}><CMoveEditor m={ed.v} gen={9} onDone={back} /></Screen>;
-	const trainers = loadCTrainers(), mons = loadFakemon(), megas = loadCMegas(), abs = loadCAbilities(), mvs = loadCMoves(), sprs = changedSprites();
-	const count: { [k in HubTab]: number } = { trainer: trainers.length, mon: mons.length, mega: megas.length, ability: abs.length, move: mvs.length, sprite: sprs.length };
+	const trainers = loadCTrainers(), mons = loadFakemon(), megas = loadCMegas(), abs = loadCAbilities(), mvs = loadCMoves(), sprs = changedSprites(), its = loadCItems();
+	const count: { [k in HubTab]: number } = { trainer: trainers.length, mon: mons.length, mega: megas.length, ability: abs.length, move: mvs.length, sprite: sprs.length, item: its.length };
 	return <Screen top title="커스텀" onBack={onBack}>
 		<div class="hub-tabs">{TABS.map(([k, l]) => <button class={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}<small>{count[k]}</small></button>)}</div>
 		{tab === 'trainer' && <>
@@ -150,6 +152,10 @@ export function CustomHub({ onBack, tab0 = 'trainer' }: { onBack: () => void; ta
 			<p class="muted small">타입·분류·위력·추가 효과를 정한 기술입니다. 치트 팀의 포켓몬에게 가르칠 수 있어요. ({mvs.length}/{CMOVE_MAX})</p>
 			<div class="option-list">{mvs.map(c => { const d = moveData(c.id, 9); return <Row icon={d ? <TypeBadge type={d.type} small /> : null} title={c.n} desc={d ? `${d.category === 'Status' ? '변화' : d.category === 'Physical' ? '물리' : '특수'}${d.category === 'Status' ? '' : ` · 위력 ${d.basePower || '—'}`} · 명중 ${d.accuracy || '—'} · ${d.desc}` : ''} onClick={() => setEd({ k: 'move', v: c })} />; })}
 				<Add title="커스텀 기술 만들기" desc="기존 기술을 바탕으로 고치거나 새로 정합니다" disabled={mvs.length >= CMOVE_MAX} onClick={() => setEd({ k: 'move', v: newCMove() })} /></div></>}
+		{tab === 'item' && <>
+			<p class="muted small">기존 도구를 바탕으로 최대 {IBASE_MAX}개까지 효과를 합친 도구입니다. 치트 팀의 포켓몬에게 지니게 할 수 있어요. ({its.length}/{CITEM_MAX})</p>
+			<div class="option-list">{its.map(c => <Row icon={<ItemIcon item={c.id} />} title={c.n} desc={itemDesc(c.id)} onClick={() => setEd({ k: 'item', v: c })} />)}
+				<Add title="커스텀 도구 만들기" desc="기존 도구를 가져와 합칩니다" disabled={its.length >= CITEM_MAX} onClick={() => setEd({ k: 'item', v: newCItem() })} /></div></>}
 		{tab === 'sprite' && <>
 			<p class="muted small">기존 포켓몬의 그림을 내 그림으로 바꿉니다. 앞모습·뒷모습(색이 다른 모습도)을 따로 넣을 수 있고, 배틀·팀 화면에 모두 적용돼요.</p>
 			<div class="option-list">{sprs.map(sid => { const id = speciesOfSprite(sid); return <Row icon={<span class="mg-pair"><Sprite species={id} gen={9} size={40} anim={false} /><Sprite species={id} gen={9} size={40} anim={false} back /></span>}

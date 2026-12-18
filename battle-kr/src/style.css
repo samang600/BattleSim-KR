@@ -4366,3 +4366,9 @@ html.ios.no-scroll body { position: fixed; inset: 0; width: 100%; height: auto; 
 /* 교환소: 접어 두는 묶음 */
 button.shop-grp.fold { width: calc(100% - 8px); padding: 6px 8px; font: inherit; font-size: 13px; text-align: left; background: rgba(10, 15, 24, .5); border: 2px solid rgba(255, 255, 255, .15); cursor: pointer; align-items: center; justify-content: space-between; }
 button.shop-grp.fold::after { content: none; }
+
+/* 온라인 로비: 새 방 알림 (room-watch.ts) */
+#room-note { position: fixed; left: 50%; z-index: 120; max-width: min(92vw, 420px); padding: 8px 12px; font-size: 14px; line-height: 1.4; color: #fff; background: #1c2a44; border: 2px solid #fff; box-shadow: 0 0 0 2px #0a0f18, 4px 4px 0 rgba(0, 0, 0, .4); cursor: pointer; display: none; transform: translateX(-50%); text-align: center; }
+#room-note.show { display: block; } #room-note.top { top: calc(8px + var(--safe-top, 0px)); } #room-note.bottom { bottom: calc(16px + var(--safe-bottom, 0px)); }
+.lb-notify { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin: 6px 3px; padding: 8px 10px; background: rgba(10, 15, 24, .72); border: 2px solid #2a3442; }
+.lb-notify span { display: flex; flex-direction: column; min-width: 0; } .lb-notify b { font-weight: normal; font-size: 14px; } .lb-notify small { font-size: 11.5px; color: #9fb0c8; } .lb-notify .seg { margin: 0; } .lb-notify .seg button { display: flex; align-items: center; justify-content: center; }

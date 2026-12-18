@@ -360,7 +360,7 @@ function trainerItems(): Item[] {
 		const rest = PS_TRAINER_IDS.filter(sp => !seen.has(sp) && !used.has(sp) && sp !== 'unknown' && sp !== 'unknownf');
 		const order = (g: string) => g.endsWith('기본') ? 0 : g.endsWith('다른 옷') ? 1 : /(\d)세대풍/.test(g) ? 1 + +/(\d)세대풍/.exec(g)![1] : g.endsWith('마스터즈풍') ? 11 : 12;
 		rest.map(sp => ({ sp, g: psTrainerGroup(sp) })).sort((a, b) => order(a.g) - order(b.g))
-			.forEach(({ sp, g }) => out.push({ id: 'tr:' + sp, slot: 'trainer', name: psTrainerName(sp), desc: sp, price: 40, v: sp, grp: g }));
+			.forEach(({ sp, g }) => out.push({ id: 'tr:' + sp, slot: 'trainer', name: psTrainerName(sp), desc: psTrainerName(sp) === sp ? undefined : sp, price: 40, v: sp, grp: g }));
 	}
 	return out;
 }

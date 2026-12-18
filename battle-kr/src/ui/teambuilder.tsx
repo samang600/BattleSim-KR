@@ -13,6 +13,7 @@ import { SetCard } from './screens';
 import { loadFakemon, saveFakemon, newFakemon, deleteFakemon, fakemonUses, isFakemon, FAKEMON_MAX, FK_SETS, FK_LEGEND_BST, type Fakemon } from '../fakemon';
 import { megasOf, CMEGA_PER, stoneIdOf, type CMega } from '../custom-mega';
 import { CustomHub, CMegaEditor, startCMega } from '../custom-hub';
+import { loadCItems, saveCItems, newCItem, ibasesOf, canBaseItem, autoItemDesc, CITEM_ON, CITEM_MAX, IBASE_MAX, type CItem } from '../custom-item';
 import { loadCAbilities, saveCAbilities, newCAbility, newRule, autoDesc, whenText, whatText, effDef, EFFECTS, WHENS, FLAGS, EFFS, CATS, HPS, STATUSES, WEATHERS, TERRAINS, STATS as CSTATS, BATTLE_STATS, CAB_MAX, RULE_MAX, BASE_MAX, basesOf, canBase, type CAbility, type CRule, type When } from '../custom-ability';
 import { loadCMoves, saveCMoves, newCMove, newMFx, mfxDef, mfxText, autoMoveDesc, tidyMove, MFX, TARGETS, MOVE_FLAGS, CMOVE_MAX, MFX_MAX, canBaseMove, fromBase, baseTargetLocked, type CMove, type MFx } from '../custom-move';
 import { makeUserSprite, putUserSprites, removeUserSprite, getUserSprite } from '../user-sprites';
@@ -753,6 +754,33 @@ export function CAbilityEditor({ a: a0, onDone }: { a: CAbility; onDone: () => v
 	</div>;
 }
 
+/** 커스텀 도구 만들기·고치기 (custom-item.ts): 기존 도구를 바탕으로 최대 3개까지 합침 */
+export function CItemEditor({ it: it0, onDone }: { it: CItem; onDone: () => void }) {
+	const isNew = !loadCItems().some(x => x.id === it0.id);
+	const [it, setIt] = useState<CItem>(() => JSON.parse(JSON.stringify(it0)));
+	const bases = ibasesOf(it), IT: any = RAW.items;
+	const [bq, setBq] = useState<string | null>(isNew ? '' : null);
+	const found = bq === null ? [] : Object.keys(IT).filter(id => canBaseItem(id) && !bases.includes(id) && (!bq.trim() || matches(bq, IT[id].n, id))).sort((x, y) => IT[x].n.localeCompare(IT[y].n, 'ko')).slice(0, 40);
+	const done = () => { const n = it.n.trim().slice(0, 12); if (!n) { toast('이름을 넣어 주세요'); return; } if (!bases.length) { toast('바탕 도구를 하나 이상 골라 주세요'); return; }
+		const list = loadCItems(), i = list.findIndex(x => x.id === it.id), g = { ...it, n, d: it.d?.trim() || undefined, base: bases };
+		if (i >= 0) list[i] = g; else list.push(g);
+		saveCItems(list); toast(`${n} ${isNew ? '만들었습니다' : '저장했습니다'}`); onDone(); };
+	const del = async () => { if (!(await confirmBox('커스텀 도구 지우기', `${it.n}${'\n'}이 도구를 지닌 포켓몬은 도구가 없는 것처럼 싸우게 됩니다. 정말 지울까요?`, '지운다', '그만두기'))) return; saveCItems(loadCItems().filter(x => x.id !== it.id)); onDone(); };
+	return <div class="ca-ed">
+		<label class="field-label">이름<input value={it.n} maxLength={12} onInput={e => setIt({ ...it, n: (e.target as HTMLInputElement).value })} /></label>
+		<label class="field-label">설명 <small class="muted">비워 두면 바탕 도구에서 자동으로 만듭니다</small><input value={it.d || ''} maxLength={80} placeholder={autoItemDesc(it)} onInput={e => setIt({ ...it, d: (e.target as HTMLInputElement).value })} /></label>
+		<h3 class="sec">바탕 도구 <small class="muted">{bases.length}/{IBASE_MAX} · 기존 도구의 효과를 가져와 합침</small></h3>
+		{bases.map(id => <div class="mk-fx"><div class="mk-fx-head ca-base"><ItemIcon item={id} /><span class="mk-chip what">{IT[id].n}</span><small>{itemDesc(id)}</small></div>
+			<button class="mk-x" aria-label="이 바탕 도구 빼기" onClick={() => setIt({ ...it, base: bases.filter(x => x !== id) })}><i /></button></div>)}
+		{bq === null ? <button class="btn mk-add" disabled={bases.length >= IBASE_MAX} onClick={() => setBq('')}>＋ 기존 도구 가져오기</button> : <div class="ca-pick">
+			<div class="ca-pick-top"><input class="search" value={bq} placeholder="도구 이름 검색" onInput={e => setBq((e.target as HTMLInputElement).value)} /><button class="btn small" onClick={() => setBq(null)}>닫기</button></div>
+			<div class="ca-pick-list">{found.map(id => <button onClick={() => { setIt({ ...it, base: [...bases, id] }); setBq(null); }}><b>{IT[id].n}</b><small>{itemDesc(id)}</small></button>)}{!found.length && <p class="muted">해당하는 도구가 없어요</p>}</div>
+		</div>}
+		<p class="muted small">예) 먹다남은음식 + 울퉁불퉁멧 · 구애스카프 + 생명의구슬 · 무거운부츠 + 돌격조끼. 그림은 첫 바탕 도구의 것을 씁니다. 열매나 기합의띠처럼 한 번 쓰고 사라지는 도구를 섞으면, 그것이 쓰이는 순간 도구가 통째로 사라져요. 메가스톤·Z크리스탈은 바탕으로 쓸 수 없습니다.</p>
+		<div class="ca-btns">{!isNew && <button class="btn danger" onClick={del}>삭제</button>}<button class="btn ghost" onClick={onDone}>그만두기</button><button class="btn primary" onClick={done}>{isNew ? '만들기' : '저장'}</button></div>
+	</div>;
+}
+
 type ItemSort = 'name' | 'popular';
 function ItemPicker({ gen, onPick, cheat, species, onMega }: { gen: Gen; onPick: (id: string) => void; /** 치트 팀: 규칙과 관계없이 고를 수 있는 도구(레전드플레이트)도 */ cheat?: boolean; /** 치트 팀: 이 포켓몬의 커스텀 메가스톤을 맨 위에 */ species?: string; onMega?: (m: CMega) => void }) {
 	const mine = species ? megasOf(species) : [];
@@ -774,7 +802,16 @@ function ItemPicker({ gen, onPick, cheat, species, onMega }: { gen: Gen; onPick:
 		return ko(a.n, b.n);
 	});
 	const setS = (v: ItemSort) => { setSort(v); save('itemSort', v); };
+	const [ied, setIed] = useState<CItem | null>(null), [, ibump] = useState(0);
+	const myItems = cheat && CITEM_ON ? loadCItems() : [];
+	if (ied) return <CItemEditor it={ied} onDone={() => { setIed(null); ibump(x => x + 1); }} />;
 	return <>
+		{cheat && CITEM_ON && <div class="fk-box">
+			<h3 class="sec">🃏 커스텀 도구 <small class="muted">{myItems.length}/{CITEM_MAX}</small></h3>
+			{myItems.map(c => <div class="fk-row"><button class="pick-row" onClick={() => onPick(c.id)}><ItemIcon item={c.id} /><span class="pick-name">{c.n}<small class="muted block">{itemDesc(c.id)}</small></span></button>
+				<button class="btn small" onClick={() => setIed(c)}>편집</button></div>)}
+			<button class="btn fk-add" disabled={myItems.length >= CITEM_MAX} onClick={() => setIed(newCItem())}>＋ 커스텀 도구 만들기</button>
+		</div>}
 		{species && onMega && <div class="fk-box">
 			<h3 class="sec">🃏 커스텀 메가스톤 <small class="muted">{mine.length}/{CMEGA_PER}</small></h3>
 			{mine.map(m => <div class="fk-row"><button class="pick-row" onClick={() => onPick(stoneIdOf(m.id))}><MiniSprite species={m.id} gen={gen} size={40} />

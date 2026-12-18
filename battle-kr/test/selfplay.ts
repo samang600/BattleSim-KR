@@ -13,6 +13,8 @@ import { saveCAbilities as __saveCab } from '../src/custom-ability';
 (window as any).__cab = { save: __saveCab };
 import { saveCMoves as __saveCmv } from '../src/custom-move';
 (window as any).__cmv = { save: __saveCmv };
+import { saveCItems as __saveCit } from '../src/custom-item';
+(window as any).__cit = { save: __saveCit };
 import { saveCMegas as __saveCmg } from '../src/custom-mega';
 import { saveFakemon as __saveFk } from '../src/fakemon';
 import { setCustomAI as __setCAI, megaStonesFor as __msf } from '../src/data';

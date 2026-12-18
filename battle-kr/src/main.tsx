@@ -8,8 +8,10 @@ import { TeamList, TeamEditor } from './ui/teambuilder';
 import { CalcScreen } from './ui/calc';
 import { runOnline } from './online-ui';
 import { runShowdown } from './ps-ui';
+import { syncRoomWatch, useRoomCount } from './room-watch';
 import { installIosFix } from './ios-fix';
 installIosFix();
+syncRoomWatch();
 import { runScenario } from './scenario';
 import { loadTeams as loadTeamsHome, updateRecords } from './store';
 import { runChampions } from './champions';
@@ -18,6 +20,7 @@ import { syncCAbilities } from './custom-ability';
 import { syncCMoves } from './custom-move';
 import { runCustomHub } from './custom-hub';
 import { syncCMegas } from './custom-mega';
+import { syncCItems } from './custom-item';
 import { setCustomAI } from './data';
 import { replaySession } from './online';
 import { cloudInfo, cloudUpload, cloudFetch, cloudApply, fmtCode, cleanCode, DEVICE_ONLY, cloudAutoInit, cloudAutoSave, setCloudAuto } from './cloud';
@@ -100,6 +103,7 @@ function TitleScreen({ onStart }: { onStart: (mode?: string) => void }) {
 function Home({ go }: { go: (v: string) => void }) {
 	setCustomAI(false);   // 메뉴로 돌아오면 일반 상대의 커스텀 포켓몬 사용을 끔 (치트 팀을 고를 때 다시 켜짐)
 	const rec = loadRecords();
+	const roomCount = useRoomCount();
 	const settings = loadSettings();
 	const st = loadStats();
 	const t = recTag(settings.battleRule);   // 지금 규칙의 기록
@@ -117,7 +121,7 @@ function Home({ go }: { go: (v: string) => void }) {
 		pwt: cupWins ? `우승 ${cupWins}회` : `${CUPS.length}개 대회`, named: `${namedWins}/${NAMED.length}`, free: '',
 		boss: conq || Object.values(st.boss).some(Boolean) ? `클리어 ${conq}지방` : '',
 		rank: `시즌 ${season.no} · ${rp ? rankLabel(rp) : '참가 전'}`,
-		daily: `${daily.theme}${today !== undefined ? ` · ${today}/7` : ''}`, online: '',
+		daily: `${daily.theme}${today !== undefined ? ` · ${today}/7` : ''}`, online: roomCount === null ? '' : `열린 방 ${roomCount}개`,
 	};
 	const achDone = ACHIEVEMENTS.filter(a => (st.ach[a.id] || 0) > 0).length;
 	const wallet = useWallet();
@@ -818,6 +822,7 @@ syncFakemon();   // 커스텀 포켓몬을 앱 데이터·엔진 도감에
 syncCAbilities();   // 커스텀 특성도
 syncCMoves();   // 커스텀 기술도
 syncCMegas();   // 커스텀 메가진화도 (커스텀 포켓몬·특성 뒤에)
+syncCItems();   // 커스텀 도구도 (개발자 빌드)
 render(<App />, document.getElementById('app')!);
 if (liveNote) setTimeout(() => toast(liveNote), 1500);
 

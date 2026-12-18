@@ -35,7 +35,8 @@ import { OnlineRoom, RemoteSession, matchmake, newRoomCode, normCode, watchLobby
 import { josa } from './josa';
 import { OnlinePick } from './ui/online-pick';
 import { randomTeam, type PSet } from './sets';
-import { loadSettings, loadRecords, updateRecords } from './store';
+import { loadSettings, saveSettings, loadRecords, updateRecords } from './store';
+import { ROOM_WATCH_ON, syncRoomWatch, roomBanner } from './room-watch';
 import { ruleById, ruleId as makeRuleId, POOLS, LEGEND_MODES, applyRuleData, teamRuleIssues, type LegendMode } from './rules';
 
 /** 랜덤 대전은 모두 같은 규칙 (전국도감 · 기믹 한 종류 1회) */
@@ -317,7 +318,8 @@ function LobbyScreen({ done }: { done: (a: LobbyAction) => void }) {
 	const [busy, setBusy] = useState(false);
 	useEffect(() => watchLobby(l => { setRooms(l); setBusy(false); }, setOk), [rev]);
 	const refresh = () => { if (busy) return; setBusy(true); setRooms(null); setRev(r => r + 1); setTimeout(() => setBusy(false), 4000); };
-	const [active, setActive] = useState(getActiveRoom());   // 앱이 꺼지는 등으로 끝내지 못한 대전
+	const [active, setActive] = useState(getActiveRoom());
+	const [notify, setNotify] = useState<string>(loadSettings().roomNotify || '');   // 앱이 꺼지는 등으로 끝내지 못한 대전
 	return <Screen title="온라인 로비" onBack={() => done(BACK)} cls="wide-scr lobby-scr" top>
 		<div class="lb-actions">
 			<button class="btn primary" onClick={() => done({ create: true })}>＋ 방 만들기</button>
@@ -331,6 +333,8 @@ function LobbyScreen({ done }: { done: (a: LobbyAction) => void }) {
 		</div>}
 		<details class="lb-rules"><summary>대전 안내 (v{APP_VERSION})</summary>
 			<p class="hint">같은 앱 버전끼리 대전해요. 전적에는 남지 않아요(리플레이는 저장 가능). 시간: 고르기 90초 · 한 번 선택 45초 · 내 시간 7분 · 대전 20분 (끝나면 남은 포켓몬 수 → HP 비율로 판정). 끊겨도 1분 안에 돌아오면 이어서 해요 (앱이 꺼졌어도 로비의 「돌아가기」로).</p></details>
+		{ROOM_WATCH_ON && <div class="lb-notify"><span><b>새 방 알림</b><small>앱을 켜 둔 동안, 다른 화면에서도 방이 열리면 알려 줘요</small></span>
+			<div class="seg">{([['', '끔'], ['top', '위에'], ['bottom', '아래에']] as const).map(([k, l]) => <button class={(notify || '') === k ? 'on' : ''} onClick={() => { saveSettings({ ...loadSettings(), roomNotify: (k || undefined) as any }); setNotify(k); syncRoomWatch(); if (k) roomBanner('새 방이 열리면 여기에 알림이 떠요', k); }}>{l}</button>)}</div></div>}
 		<h3 class="sec">열린 방 <small class="muted">{rooms ? `${rooms.length}개` : ok ? '불러오는 중…' : '서버에 연결하는 중…'}</small></h3>
 		{rooms && !rooms.length && <p class="muted lb-empty">아직 열린 방이 없어요. 방을 만들어 친구를 기다려 보세요!</p>}
 		<div class="lb-list">{(rooms || []).map(c => {

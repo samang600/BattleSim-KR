@@ -14,12 +14,14 @@ const SUFFIX: [RegExp, (m: RegExpExecArray) => string][] = [
 	[/^rse?$/, () => '루비·사파이어'], [/^e$/, () => '에메랄드'], [/^s$/, () => '스칼렛'], [/^v$/, () => '바이올렛'], [/^champion$/, () => '챔피언'], [/^(\d)$/, m => m[1]],
 ];
 let base: Map<string, string> | null = null;
+/** 일반 트레이너 직함의 그림 이름 (acetrainer …) — 이것으로 시작하는 다른 그림에 직함을 붙임 */
+const classKeys = new Set<string>();
 function names(): Map<string, string> {
 	if (base) return base;
 	base = new Map();
 	for (const c of (TRAINER_CLASSES as any).classes as any[]) for (const [list, sex] of [[c.sprites_m, ''], [c.sprites_f, c.sprites_m?.length ? ' ♀' : '']] as [string[], string][])
-		for (const sp of list || []) { const b = sp.replace(/-.*$/, ''); if (!base.has(b)) base.set(b, c.name + sex); }
-	for (const t of NAMED) { const sp = namedSprite(t); base.set(sp, t.name); const b = sp.replace(/-.*$/, ''); if (!base.has(b)) base.set(b, t.name); if (!base.has(t.id)) base.set(t.id, t.name); }
+		for (const sp of list || []) { const b = sp.replace(/-.*$/, ''); if (!base.has(b)) { base.set(b, c.name + sex); classKeys.add(b); } if (!base.has(sp)) base.set(sp, c.name + sex); }
+	for (const t of NAMED) { const sp = namedSprite(t); if (!base.has(sp)) base.set(sp, t.name); const b = sp.replace(/-.*$/, ''); if (!base.has(b)) base.set(b, t.name); if (!base.has(t.id)) base.set(t.id, t.name); }
 	for (const p of PLAYER_SPRITES) { base.set(p.id, p.name); const b = p.id.replace(/-.*$/, ''); if (!base.has(b)) base.set(b, p.name); }
 	return base;
 }
@@ -30,7 +32,12 @@ export function psTrainerName(id: string): string {
 	const m = names();
 	if (m.has(id)) return m.get(id)!;
 	const parts = id.split('-');
-	const b = m.get(parts[0]) || parts[0];
+	let b = m.get(parts[0]) || '';
+	if (!b) {   // 아는 이름으로 시작하면 (acetrainersnow → 엘리트 트레이너 + snow) — 짧은 이름은 잘못 맞기 쉬워 6자 이상만
+		let best = ''; for (const k of classKeys) if (k.length >= 6 && k.length > best.length && parts[0].startsWith(k)) best = k;
+		const rest = parts[0].slice(best.length);
+		b = best ? `${m.get(best)}${rest === 'f' ? ' ♀' : rest === 'm' ? ' ♂' : /^\d$/.test(rest) ? ' ' + rest : ` (${rest})`}` : parts[0];
+	}
 	const tags = parts.slice(1).map(s => { for (const [re, f] of SUFFIX) { const x = re.exec(s); if (x) return f(x); } return s; });
 	return tags.length ? `${b} (${tags.join(' ')})` : b;
 }

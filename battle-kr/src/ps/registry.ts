@@ -254,6 +254,40 @@ export function registerCustomAbilities(table: { [id: string]: any }) {
 		CUSTOM_ABILITIES[id] = A[id] = mergeAbility(table[id], bases, A);
 	}
 }
+/** 커스텀 도구(custom-item.ts): 바탕 도구들의 이벤트를 합친 도구. `hasItem` 은 바탕 도구도 지닌 것으로 답함 (무거운부츠·방진고글처럼 엔진이 도구 이름으로 묻는 효과) */
+export const CUSTOM_ITEMS: { [id: string]: any } = {};
+export const CITEM_BASES: { [id: string]: string[] } = {};
+let hasItemPatched = false;
+function patchHasItem() {
+	if (hasItemPatched) return; hasItemPatched = true;
+	const P: any = Pokemon.prototype, orig = P.hasItem;
+	P.hasItem = function (this: any, item: string | string[]) {
+		if (orig.call(this, item)) return true;
+		const bases = CITEM_BASES[this.item]; if (!bases) return false;
+		const ids = (Array.isArray(item) ? item : [item]).map(x => String(x).toLowerCase().replace(/[^a-z0-9]+/g, ''));
+		return ids.some(id => bases.includes(id)) && !this.ignoringItem();
+	};
+	// 풍선·검은철구는 엔진이 도구 이름을 직접 비교해서 따로 맞춤
+	const grounded = P.isGrounded;
+	P.isGrounded = function (this: any, negateImmunity = false) {
+		const r = grounded.call(this, negateImmunity), bases = CITEM_BASES[this.item];
+		if (!bases || this.ignoringItem()) return r;
+		if (bases.includes('ironball')) return true;
+		if (r === true && bases.includes('airballoon') && !('gravity' in this.battle.field.pseudoWeather) && !('ingrain' in this.volatiles) && !('smackdown' in this.volatiles)) return false;
+		return r;
+	};
+}
+export function registerCustomItems(list: { id: string; name: string; bases: string[] }[]) {
+	const I: any = (base_items as any).Items;
+	for (const id of Object.keys(CUSTOM_ITEMS)) { delete CUSTOM_ITEMS[id]; delete I[id]; delete CITEM_BASES[id]; }
+	list.forEach((it, i) => {
+		const bases = it.bases.filter(b => I[b] && !/^custom(item|stone)\d+$/.test(b));
+		if (bases.length) { CITEM_BASES[it.id] = bases; patchHasItem(); }
+		const merged = mergeAbility({ name: it.name, num: 22001 + i, gen: 9 }, bases, I);
+		delete merged.megaStone; delete merged.megaEvolves; delete merged.zMove; delete merged.zMoveType; delete merged.zMoveFrom; delete merged.itemUser; delete merged.forcedForme;
+		CUSTOM_ITEMS[it.id] = I[it.id] = { ...merged, name: it.name, num: 22001 + i, gen: 9, isNonstandard: undefined };
+	});
+}
 /** 커스텀 기술(custom-move.ts)도 같은 식으로 */
 export const CUSTOM_MOVES: { [id: string]: any } = {};
 /** 엔진의 기존 기술 데이터 (커스텀 기술의 바탕) */

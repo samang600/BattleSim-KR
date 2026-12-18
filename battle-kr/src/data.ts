@@ -305,7 +305,7 @@ function sketchable(gen: Gen): string[] {
 	return out;
 }
 export function allItems(gen: Gen, cheat = false) {
-	return Object.entries(D.items).filter(([id, it]) => it.gens.includes(gen) && !it.ball && !(it as any).cm && (itemInPool(id) || !!it.mega || !!it.zt || (cheat && id === LEGEND_ONLY)))   // 메가스톤·Z크리스탈은 기믹 규칙이 정함
+	return Object.entries(D.items).filter(([id, it]) => it.gens.includes(gen) && !it.ball && !(it as any).cm && !(it as any).cu && (itemInPool(id) || !!it.mega || !!it.zt || (cheat && id === LEGEND_ONLY)))   // 메가스톤·Z크리스탈은 기믹 규칙이 정함
 		.map(([id, it]) => ({ id, ...it }));
 }
 /** 몬스터볼 종류 (겉모습용) */
