@@ -18,12 +18,24 @@ export function PSClock({ b }: { b: PSBattle }) {
 }
 
 const QUICK = ['gl hf!', 'gg', 'nice!', 'wp', 'sorry, one sec'];
-export function PSChat({ b }: { b: PSBattle }) {
-	const [open, setOpen] = useState(false), [, bump] = useState(0), [text, setText] = useState('');
+/** 채팅에 넣을 이모지 (쇼다운에는 스티커가 없고, 글자 이모지는 그대로 보임) */
+export const EMOJI = '😀 😄 😂 🤣 😊 😉 😍 😎 🤔 😅 😭 😱 😡 🥺 😴 🙏 👍 👎 👏 🙌 💪 🤝 👋 ✌️ ❤️ 💔 🔥 ✨ ⭐ 💯 🎉 🏆 💀 👀 ⚡ 💧 🌿 ❄️ 🍀 🎲 ⏱ ❓ ❗ ⭕ ❌'.split(' ');
+export const hhmm = (at: number) => { const d = new Date(at); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+/** 이모지 고르기 줄: 누르면 입력 칸 끝에 붙음 */
+export function EmojiBar({ onPick }: { onPick: (e: string) => void }) {
+	return <div class="ps-emoji">{EMOJI.map(e => <button type="button" onClick={() => onPick(e)}>{e}</button>)}</div>;
+}
+/** 채팅 한 줄 (시각 · 이름 · 글) */
+export function ChatLine({ l }: { l: PSChatLine }) {
+	return l.sys ? <span class="sys"><time>{hhmm(l.at)}</time>{l.text}</span> : <span><time>{hhmm(l.at)}</time><b class={l.mine ? 'me' : ''}>{l.who}:</b> {l.text}</span>;
+}
+/** 배틀 채팅. dock = 넓은 화면의 배틀 기록 아래에 늘 펴 둔 칸 */
+export function PSChat({ b, dock }: { b: PSBattle; dock?: boolean }) {
+	const [open, setOpen] = useState(false), [, bump] = useState(0), [text, setText] = useState(''), [emo, setEmo] = useState(false);
 	const [bubble, setBubble] = useState<PSChatLine | null>(null);
 	const [hide, setHide] = useState(false);
 	const openRef = useRef(false), hideRef = useRef(false), listRef = useRef<HTMLDivElement>(null);
-	openRef.current = open; hideRef.current = hide;
+	openRef.current = open || !!dock; hideRef.current = hide;
 	useEffect(() => {
 		b.onChat = l => {
 			if (openRef.current) b.unread = 0;
@@ -32,10 +44,28 @@ export function PSChat({ b }: { b: PSBattle }) {
 		};
 		return () => { b.onChat = null; };
 	}, []);
-	useEffect(() => { if (open) { b.unread = 0; const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; } });
+	useEffect(() => { if (open || dock) { b.unread = 0; const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; } });
 	const send = (t: string) => { if (!t.trim()) return; b.sendChat(t); setText(''); };
 	const lines = hide ? b.chat.filter(l => l.sys || l.mine) : b.chat;
 	const t = b.psTimers();
+	const body = <>
+		<div class="ps-chat-list" ref={listRef}>
+			{!lines.length && <span class="sys">아직 대화가 없어요</span>}
+			{lines.map(l => <ChatLine l={l} />)}
+		</div>
+		{!dock && <div class="ps-quick">{QUICK.map(q => <button class="btn small" onClick={() => send(q)}>{q}</button>)}</div>}
+		{emo && <EmojiBar onPick={e => setText(x => (x + e).slice(0, 280))} />}
+		<form class="ps-chat-in" onSubmit={e => { e.preventDefault(); send(text); }}>
+			<button class={'btn ps-emo-btn' + (emo ? ' on' : '')} type="button" onClick={() => setEmo(x => !x)} aria-label="이모지">☺</button>
+			<input value={text} maxLength={280} placeholder="메시지 입력" onInput={e => setText((e.target as HTMLInputElement).value)} />
+			<button class="btn primary" type="submit">보내기</button>
+		</form>
+		<div class="ps-quick opts">
+			<button class={'btn small' + (t.on ? ' on' : '')} onClick={() => { b.setTimer(!t.on); bump(x => x + 1); }}>⏱ 타이머 {t.on ? '끄기' : '켜기'}</button>
+			<button class={'btn small' + (hide ? ' on' : '')} onClick={() => setHide(x => !x)}>{hide ? '상대 채팅 보이기' : '상대 채팅 숨기기'}</button>
+		</div>
+	</>;
+	if (dock) return <div class="ps-dock" onClick={e => e.stopPropagation()}><div class="side-log-title">채팅</div>{body}</div>;
 	return <>
 		<button class="ps-chat-btn" onClick={e => { e.stopPropagation(); setOpen(true); setBubble(null); }} aria-label="채팅">
 			<svg viewBox="0 0 14 12" width="28" height="24" shape-rendering="crispEdges"><path d="M1 0h12v1h1v7h-1v1H6v1H5v1H4v1H3V9H1V8H0V1h1z" fill="#10182a" /><path d="M1 1h12v7H5v1H4v1V8H1z" fill="#fff" /><path d="M3 4h2v1H3zM6 4h2v1H6zM9 4h2v1H9z" fill="#10182a" /></svg>
@@ -45,19 +75,7 @@ export function PSChat({ b }: { b: PSBattle }) {
 		{open && <div class="ps-sheet-bg" onClick={e => { e.stopPropagation(); setOpen(false); }}>
 			<div class="ps-sheet" onClick={e => e.stopPropagation()}>
 				<div class="ps-sheet-head"><b>채팅</b><button class="btn small" onClick={() => setOpen(false)}>닫기</button></div>
-				<div class="ps-chat-list" ref={listRef}>
-					{!lines.length && <span class="sys">아직 대화가 없어요</span>}
-					{lines.map(l => l.sys ? <span class="sys">{l.text}</span> : <span><b class={l.mine ? 'me' : ''}>{l.who}:</b> {l.text}</span>)}
-				</div>
-				<div class="ps-quick">{QUICK.map(q => <button class="btn small" disabled={b.ended && false} onClick={() => send(q)}>{q}</button>)}</div>
-				<form class="ps-chat-in" onSubmit={e => { e.preventDefault(); send(text); }}>
-					<input value={text} maxLength={280} placeholder="메시지 입력" onInput={e => setText((e.target as HTMLInputElement).value)} />
-					<button class="btn primary" type="submit">보내기</button>
-				</form>
-				<div class="ps-quick opts">
-					<button class={'btn small' + (t.on ? ' on' : '')} onClick={() => { b.setTimer(!t.on); }}>⏱ 타이머 {t.on ? '끄기' : '켜기'}</button>
-					<button class={'btn small' + (hide ? ' on' : '')} onClick={() => setHide(x => !x)}>{hide ? '상대 채팅 보이기' : '상대 채팅 숨기기'}</button>
-				</div>
+				{body}
 			</div>
 		</div>}
 	</>;
@@ -68,5 +86,5 @@ export function PSUndo({ b }: { b: PSBattle }) {
 	const [, tick] = useState(0);
 	useEffect(() => { const t = setInterval(() => tick(x => x + 1), 250); return () => clearInterval(t); }, []);
 	if (!b.canUndo) return null;
-	return <button class="btn ps-undo" onClick={e => { e.stopPropagation(); b.undo(); }}>선택 취소 · 다시 고르기</button>;
+	return <button class="btn small ps-undo" onClick={e => { e.stopPropagation(); b.undo(); }}>선택 취소 · 다시 고르기</button>;
 }

@@ -63,6 +63,7 @@ export default {
 		if (url.pathname === '/backup') return backupRoute(req, env, url);
 		if (url.pathname === '/ps-login' && req.method === 'POST') return psLogin(req);
 		if (url.pathname === '/trainer-sprite' && req.method === 'GET') return trainerSprite(url);
+		if (url.pathname === '/ps-ladder' && req.method === 'GET') return psLadder(url);
 		return json({ error: 'not found' }, 404);
 	},
 };
@@ -104,6 +105,18 @@ async function trainerSprite(url: URL): Promise<Response> {
 	try { r = await fetch(`https://play.pokemonshowdown.com/sprites/trainers/${id}.png`); } catch { return json({ error: '그림 서버에 닿지 못했어요' }, 502); }
 	if (!r.ok) return json({ error: '그런 그림이 없어요' }, 404);
 	return new Response(r.body, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400', ...CORS } });
+}
+
+/** 쇼다운 형식별 레이팅 (공개 정보): 로그인 서버가 다른 사이트의 요청을 받지 않아 전달만 함. GET /ps-ladder?user=<쇼다운 id> → [{formatid, elo, gxe, w, l, t}, …] */
+async function psLadder(url: URL): Promise<Response> {
+	const user = (url.searchParams.get('user') || '').toLowerCase();
+	if (!/^[a-z0-9]{1,18}$/.test(user)) return json({ error: '이름이 올바르지 않아요' }, 400);
+	let text = '';
+	try { const r = await fetch(`https://play.pokemonshowdown.com/~~showdown/action.php?act=ladderget&user=${user}`); text = await r.text(); } catch { return json({ error: '쇼다운 서버에 닿지 못했어요' }, 502); }
+	let list: any;
+	try { list = JSON.parse(text.replace(/^\]/, '')); } catch { return json({ error: '쇼다운 서버의 답을 읽지 못했어요' }, 502); }
+	if (!Array.isArray(list)) return json([]);
+	return json(list.slice(0, 400).map((r: any) => ({ formatid: String(r.formatid || ''), elo: +r.elo || 0, gxe: +r.gxe || 0, w: +r.w || 0, l: +r.l || 0, t: +r.t || 0 })));
 }
 
 // ── 세이브 클라우드 백업 (백업 코드 방식: 계정 없음, 코드를 아는 사람만 읽고 덮어씀) ──

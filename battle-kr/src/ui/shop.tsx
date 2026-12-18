@@ -196,6 +196,7 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
 	const [tab, setTab] = useState('title');
 	const [sel, setSel] = useState<Item | null>(null);
 	const [q, setQ] = useState('');
+	const [openG, setOpenG] = useState<string[]>([]);
 	const settings = loadSettings();
 	const daily = dailyStatus();
 	const tabDef = TABS.find(t => t.id === tab)!;
@@ -238,10 +239,11 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
 				{tabDef.slots.length === 1 && <p class="muted small">{SLOT_INFO[slot].desc}</p>}
 				{slot === 'trainer' && <div class="shop-search"><input type="search" value={q} placeholder="이름·직함·지방으로 찾기 (예: 난천, 관장, 호연)" onInput={e => setQ((e.target as HTMLInputElement).value)} /></div>}
 				{slot === 'trainer' && !list.length && <p class="muted small shop-empty">「{q}」에 맞는 모습이 없어요.</p>}
-				{groups.map(([g, items]) => <div>
-					{g && <h4 class="shop-grp">{g} <small>{items.filter(i => owns(i, w, st)).length}/{items.length}</small></h4>}
-					<div class={'shop-grid slot-' + slot}>{items.map(card)}</div>
-				</div>)}
+				{groups.map(([g, items]) => { const fold = g.startsWith('쇼다운 그림 모음'), shown = !fold || !!qq || openG.includes(g); return <div>
+					{g && (fold ? <button class="shop-grp fold" onClick={() => setOpenG(o => o.includes(g) ? o.filter(x => x !== g) : [...o, g])}><span>{shown ? '▾' : '▸'} {g}</span><small>{items.filter(i => owns(i, w, st)).length}/{items.length}</small></button>
+						: <h4 class="shop-grp">{g} <small>{items.filter(i => owns(i, w, st)).length}/{items.length}</small></h4>)}
+					{shown && <div class={'shop-grid slot-' + slot}>{items.map(card)}</div>}
+				</div>; })}
 			</section>;
 		})}
 		{sel && <ItemModal it={sel} w={w} onClose={() => setSel(null)} />}

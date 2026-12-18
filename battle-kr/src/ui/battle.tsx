@@ -1263,6 +1263,14 @@ function typeTint(type: string) {
 		onEnd({ win, forfeit: !win, turns: s.battle.turn, p1Left: alive('p1'), p2Left: alive('p2'), quit: true });
 	}
 
+	/** 쇼다운 서버 배틀: 배틀은 그대로 두고 로비로 (여러 배틀을 오가며 진행) */
+	function toLobby() {
+		setMenuOpen(false);
+		deadRef.current = true; skipRef.current?.(); cancelAnims(); stopMusic();
+		(setup.online as any).keep = true;
+		onEnd({ win: false, forfeit: false, turns: 0, p1Left: 0, p2Left: 0, quit: true });
+	}
+
 	async function forfeit() {
 		if (!(await confirmBox(setup.runAway ? '도망' : '기권', setup.runAway ? '야생 포켓몬에게서 도망칠까요?' : '정말 기권할까요? 이 승부는 패배로 기록됩니다.', setup.runAway ? '도망친다' : '기권', '취소'))) return;
 		// 야생 포켓몬에게서 도망: 승패 문구 없이 바로 끝냄
@@ -1766,6 +1774,7 @@ function typeTint(type: string) {
 				<button class="btn small" onClick={() => cycleSpeed()}>배속 {SPEED_LABEL[settings.speed]}</button>
 				{!setup.replay && <button class={'btn small text-toggle' + (settings.textManual ? ' manual' : '')} onClick={() => toggleManual()}>메시지 {settings.textManual ? '▶ 수동' : '▶ 자동'}</button>}
 				{setup.replay && <button class="btn small ghost" onClick={() => { deadRef.current = true; skipRef.current?.(); cancelAnims(); stopMusic(); onEnd({ win: false, forfeit: false, turns: 0, p1Left: 0, p2Left: 0, quit: true }); }}>■ 그만 보기</button>}
+				{psRemote && phase === 'playing' && <PSUndo b={setup.online as any} />}
 				<p class="muted small">{setup.replay ? '🎬 리플레이 재생 중 · 화면을 누르면 메시지를 넘깁니다' : settings.textManual ? '수동 진행 · 화면을 누르면 다음 메시지' : '화면을 누르면 메시지를 넘깁니다'}</p>
 			</div>;
 		}
@@ -2039,7 +2048,7 @@ function typeTint(type: string) {
 			<div class={'weather-ov ' + (scene.weather || '')} />
 			<div class={'weather-ov terrain-ov ' + [...scene.pseudo].join(' ')} />
 			<div class="anim-bg-layer" ref={animBgRef} />
-			{psRemote && <PSChat b={setup.online as any} />}
+			{psRemote && !wide && <PSChat b={setup.online as any} />}
 			{setup.online && !psRemote && phase !== 'ended' && <button class="emote-btn" onClick={e => { e.stopPropagation(); setEmoteOpen(o => !o); }} aria-label="한마디">
 				<svg viewBox="0 0 14 12" width="28" height="24" shape-rendering="crispEdges"><path d="M1 0h12v1h1v7h-1v1H6v1H5v1H4v1H3V9H1V8H0V1h1z" fill="#10182a" /><path d="M1 1h12v7H5v1H4v1V8H1z" fill="#fff" /><path d="M3 4h2v2H3zM6 4h2v2H6zM9 4h2v2H9z" fill="#10182a" /></svg>
 			</button>}
@@ -2073,15 +2082,22 @@ function typeTint(type: string) {
 				<p ref={msgRef}>{/급소에 맞았다/.test(message) ? <span class="msg-crit">{message}</span> : message}</p>
 				{phase === 'playing' && <span class="msg-arrow">▼</span>}
 			</div>
-			{psRemote && phase === 'playing' && <PSUndo b={setup.online as any} />}
 			{controls()}
 		</div>
 		{wide && sidePanel(true)}
 		{wide && sidePanel(false)}
 		{tip && !sheet && !detail && !menuOpen && !showLog && !fieldOpen && <div class="hover-tip" style={{ left: Math.min(tip.x + 16, innerWidth - 300) + 'px', top: Math.min(tip.y + 16, innerHeight - 260) + 'px' }}>{tip.body}</div>}
-		{wide && <div class="side-log" ref={sideLogRef}>
+		{wide && !psRemote && <div class="side-log" ref={sideLogRef}>
 			<div class="side-log-title">배틀 기록</div>
 			{log.map((l, i) => <div key={i} class={l.startsWith('──') ? 'log-turn' : 'log-line'}>{l}</div>)}
+		</div>}
+		{/* 쇼다운 서버 배틀의 넓은 화면: 기록 칸을 위아래로 나눠 아래에 채팅 */}
+		{wide && psRemote && <div class="side-col">
+			<div class="side-log" ref={sideLogRef}>
+				<div class="side-log-title">배틀 기록</div>
+				{log.map((l, i) => <div key={i} class={l.startsWith('──') ? 'log-turn' : 'log-line'}>{l}</div>)}
+			</div>
+			<PSChat b={setup.online as any} dock />
 		</div>}
 		{emoteOpen && setup.online && <div class="emote-pick" onClick={e => e.stopPropagation()}>
 			{EMOTES.map((t, i) => <button class="btn small" disabled={Date.now() - emoteAt.current < 2000} onClick={() => { emoteAt.current = Date.now(); setup.online!.sendEmote(i); setEmoteOpen(false); }}>{t}</button>)}
@@ -2093,7 +2109,8 @@ function typeTint(type: string) {
 				<button class="btn big" onClick={() => { setMenuOpen(false); setFieldOpen(true); }}>필드 상황</button>
 				{!wide && <button class="btn big" onClick={() => { setMenuOpen(false); setFoeOpen(true); }}>상대 포켓몬 현황</button>}
 				{phase === 'input' && <button class="btn big" onClick={() => { setMenuOpen(false); forfeit(); }}>{setup.runAway ? '도망친다' : '기권'}</button>}
-				<button class="btn big danger" onClick={quitToMenu}>메인 메뉴로</button>
+				{psRemote && !sessionRef.current?.ended && <button class="btn big" onClick={toLobby}>로비로 (배틀은 계속)</button>}
+				<button class="btn big danger" onClick={quitToMenu}>{psRemote ? (sessionRef.current?.ended || (setup.online as any).spectate ? '나가기' : '기권하고 나가기') : '메인 메뉴로'}</button>
 			</div>}
 			{menuTab === 'sound' && <SoundTab />}
 			{menuTab === 'play' && <div class="bset-list">

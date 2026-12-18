@@ -1,10 +1,13 @@
 /** 쇼다운 모드(개발자 빌드에서 시험 중): 타이틀에서 들어가는 독립 모드 — 로그인 → 형식 고르기 → 상대 찾기 → 배틀(타이머·채팅은 ps-battle-ui.tsx) */
 import { h, Fragment } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
-import { ask, Screen, toast, Modal, MiniSprite } from './ui/core';
+import { ask, Screen, toast, Modal, MiniSprite, confirmBox } from './ui/core';
 import { BattleView, type BattleSetup, type BattleResult } from './ui/battle';
 import { PSClient, PSBattle, teamBlock, type PSFormat } from './ps-client';
-import { playerSprite } from './modes';
+import { playerSprite, BgmRow } from './modes';
+import { useWide } from './ui/online-pick';
+import { Guide } from './ps-guide';
+import { Profile, myAvatar } from './ps-profile';
 import { load, save, loadTeams, type SavedTeam } from './store';
 import { speciesKo } from './data';
 import { ChatTab, WatchTab } from './ps-social';
@@ -21,9 +24,17 @@ const FMT_KO: [RegExp, string][] = [
 	[/1v1$/, '1대1'], [/bss|battlestadium/, '배틀스타디움 룰'],
 ];
 const fmtKo = (f: PSFormat) => FMT_KO.find(([re]) => re.test(f.id))?.[1] || '';
-const fmtShort = (f: PSFormat) => f.name.replace(/^\[Gen (\d+)\] /, '[$1세대] ');
+const fmtShort = (f: PSFormat) => f.name.replace(/^\[Gen (\d+)( [^\]]+)?\] /, '[$1세대$2] ');
 
 type Act = { back: true } | { battle: PSBattle };
+/** 즐겨찾는 형식 (저장 `ps-fav`). 포켓몬 챔피언스 공식 대전 규칙(지금 레귤레이션의 더블·싱글)은 처음부터 들어 있음 — 예전에 저장한 목록에도 한 번 더해 줌(`ps-fav-ch`) */
+const FAV_DEFAULT = ['gen9championsvgc2026regmd', 'gen9championsbssregmd', 'gen9randombattle'];
+function loadFav(): string[] {
+	let fav = load<string[] | null>('ps-fav', null);
+	if (!fav) return FAV_DEFAULT;
+	if (!load('ps-fav-ch', 0)) { fav = [...FAV_DEFAULT.slice(0, 2).filter(x => !fav!.includes(x)), ...fav]; save('ps-fav', fav); save('ps-fav-ch', 1); }
+	return fav;
+}
 
 function Login({ client, tick }: { client: PSClient; tick: number }) {
 	void tick;
@@ -56,8 +67,8 @@ function Login({ client, tick }: { client: PSClient; tick: number }) {
 }
 
 function FormatPicker({ client, cur, onPick, onBack }: { client: PSClient; cur: string; onPick: (id: string) => void; onBack: () => void }) {
-	const [q, setQ] = useState(''), [only, setOnly] = useState<'all' | 'fav' | 'noteam'>('all'), [fav, setFav] = useState<string[]>(load('ps-fav', ['gen9randombattle']));
-	const tog = (id: string) => { const n = fav.includes(id) ? fav.filter(x => x !== id) : [...fav, id]; setFav(n); save('ps-fav', n); };
+	const [q, setQ] = useState(''), [only, setOnly] = useState<'all' | 'fav' | 'noteam'>('all'), [fav, setFav] = useState<string[]>(loadFav());
+	const tog = (id: string) => { const n = fav.includes(id) ? fav.filter(x => x !== id) : [...fav, id]; setFav(n); save('ps-fav', n); save('ps-fav-ch', 1); };
 	const ql = q.trim().toLowerCase();
 	const list = client.formats.filter(f => (f.search || f.challenge) && (!ql || f.name.toLowerCase().includes(ql) || fmtKo(f).includes(ql)) && (only === 'all' || (only === 'fav' ? fav.includes(f.id) : !f.team)));
 	const groups: [string, PSFormat[]][] = [];
@@ -139,6 +150,9 @@ function PSHome({ client, done }: { client: PSClient; done: (a: Act) => void }) 
 	const [popup, setPopup] = useState('');
 	const [foe, setFoe] = useState('');
 	const [tab, setTab] = useState<'battle' | 'chat' | 'watch'>((client as any).tab || 'battle');
+	/** 딸린 화면: 프로필 · 가이드(바로 열 형식) */
+	const [sub, setSub] = useState<null | { profile: true } | { guide: string }>(null);
+	const wide = useWide('(min-width: 900px), (orientation: landscape) and (min-width: 640px)');
 	const goTab = (t: typeof tab) => { (client as any).tab = t; setTab(t); };
 	useEffect(() => {
 		client.onChange = () => setTick(x => x + 1);
@@ -147,8 +161,9 @@ function PSHome({ client, done }: { client: PSClient; done: (a: Act) => void }) 
 			if (t.length > 60 || t.includes('\n')) setPopup(t.replace(/^Your team was rejected for the following reasons:/, '서버가 팀을 받아 주지 않았어요:').slice(0, 1500)); else toast(t);
 		};
 		client.onBattle = b => { void b.ready().then(() => done({ battle: b })); };
+		const beat = setInterval(() => setTick(x => x + 1), 5000);
 		client.connect();
-		return () => { client.onChange = client.onPopup = client.onBattle = null; };
+		return () => { clearInterval(beat); client.onChange = client.onPopup = client.onBattle = null; };
 	}, []);
 	const st = client.state;
 	const f = client.formats.find(x => x.id === fmt && (x.search || x.challenge)) || client.formats.find(x => x.search && !x.team)!;
@@ -164,30 +179,50 @@ function PSHome({ client, done }: { client: PSClient; done: (a: Act) => void }) 
 	const incoming = Object.entries(client.challFrom);
 	let unread = 0; for (const r of client.rooms.values()) if (r.id !== client.chatSel || tab !== 'chat') unread += r.unread;
 	if (teamPick) return <TeamPicker cur={teamId} title={teamPick.title} onBack={() => setTeamPick(null)} onPick={t => { const th = teamPick.then; setTeamPick(null); if (th) th(t); else pickTeam(t); }} />;
+	if (sub && 'profile' in sub) return <Profile client={client} onBack={() => setSub(null)} />;
+	if (sub && 'guide' in sub) return <Guide first={sub.guide || undefined} onBack={() => setSub(null)} />;
+	const favs = loadFav().map(id => client.formats.find(x => x.id === id && (x.search || x.challenge))).filter(Boolean) as PSFormat[];
+	const mine = [...client.battles.values()];
+	const leave = async () => {
+		const live = mine.filter(b => !b.ended && !b.spectate).length;
+		if (live && !(await confirmBox('쇼다운 모드 나가기', `진행 중인 배틀이 ${live}개 있어요. 나가면 서버와의 연결이 끊기고, 타이머가 켜져 있으면 시간 초과로 질 수 있어요.`, '나가기', '머무르기'))) return;
+		if (client.searching) client.cancelSearch(); done({ back: true });
+	};
+	const shownTab = wide && tab === 'chat' ? 'battle' : tab;
 	if (picking) return <FormatPicker client={client} cur={f?.id || ''} onBack={() => setPicking(false)} onPick={id => { setFmt(id); save('ps-fmt', id); setPicking(false); }} />;
-	return <Screen title="쇼다운 모드" onBack={() => { if (client.searching) client.cancelSearch(); done({ back: true }); }} cls="wide-scr ps-scr" top>
+	return <Screen title="쇼다운 모드" onBack={leave} cls={'wide-scr ps-scr' + (wide && client.loggedIn ? ' ps-two' : '')} top>
 		{st !== 'on' && <div class="ps-box">
 			<b class="ps-state">{st === 'connecting' ? '… 서버에 연결하는 중' : '× 서버와 연결이 끊겼어요'}</b>
 			{st !== 'connecting' && <button class="btn small" onClick={() => client.connect()}>다시 연결</button>}
 		</div>}
-		{!client.loggedIn ? <Login client={client} tick={tick} /> : <>
+		{!client.loggedIn ? <Login client={client} tick={tick} /> : <div class="ps-cols"><div class="ps-col">
 			<div class="ps-me">
-				<img src={SPRITE_URL(playerSprite())} onError={trainerImgError} alt="" />
+				<img src={SPRITE_URL(myAvatar(client))} onError={trainerImgError} alt="" />
 				<span class="grow"><b>{client.name}</b><small>쇼다운 서버에 접속 중</small></span>
+				<button class="btn small" onClick={() => setSub({ profile: true })}>프로필</button>
 				<button class="btn small" onClick={() => { if (client.searching) client.cancelSearch(); client.close(); client.connect(); }}>로그아웃</button>
 			</div>
-			<div class="seg ps-tabs">{([['battle', '대전'], ['chat', '채팅'], ['watch', '관전']] as const).map(([k, l]) => <button class={tab === k ? 'on' : ''} onClick={() => goTab(k)}>{l}{k === 'chat' && unread > 0 && <i>{unread > 99 ? '99+' : unread}</i>}</button>)}</div>
-			{tab === 'chat' && <ChatTab client={client} />}
-			{tab === 'watch' && <WatchTab client={client} fmt={f} fmtName={f ? fmtShort(f) : ''} />}
-			{tab === 'battle' && <>
+			<div class="seg ps-tabs">{([['battle', '대전'], ['chat', '채팅'], ['watch', '관전']] as const).filter(([k]) => !wide || k !== 'chat').map(([k, l]) => <button class={shownTab === k ? 'on' : ''} onClick={() => goTab(k)}>{l}{k === 'chat' && unread > 0 && <i>{unread > 99 ? '99+' : unread}</i>}</button>)}
+				<button onClick={() => setSub({ guide: '' })}>가이드</button></div>
+			{shownTab === 'chat' && <ChatTab client={client} />}
+			{shownTab === 'watch' && <WatchTab client={client} fmt={f} fmtName={f ? fmtShort(f) : ''} />}
+			{shownTab === 'battle' && <>
+			{mine.map(b => <div class={'ps-box ps-chal' + (b.myTurn ? ' turn' : '')}>
+				<span class="grow"><b>{b.spectate ? `${b.myName} vs ${b.oppName}` : `vs ${b.oppName || '상대'}`}{b.ended ? <i class="ps-tag">끝남</i> : b.spectate ? <i class="ps-tag">관전</i> : b.myTurn ? <i class="ps-tag t">내 차례</i> : <i class="ps-tag">상대 차례</i>}</b>
+					<small>{fmtOf(b.format) ? fmtShort(fmtOf(b.format)!) : b.format}{b.turnNo ? ` · ${b.turnNo}턴` : ''}</small></span>
+				<button class="btn small primary" onClick={() => done({ battle: b })}>{b.ended ? '결과 보기' : '열기'}</button>
+				{(b.ended || b.spectate) && <button class="btn small" onClick={() => b.leave()}>닫기</button>}
+			</div>)}
 			{client.games.filter(g => !client.battles.has(g.id)).map(g => <div class="ps-box ps-chal">
 				<span class="grow"><b>진행 중인 배틀</b><small>{g.title}</small></span>
 				<button class="btn small primary" onClick={() => client.rejoin(g.id)}>돌아가기</button>
 			</div>)}
 			<div class="ps-fmt-box">
 				<span class="grow"><b>{f ? fmtShort(f) : '형식 없음'}</b><small>{f ? [fmtKo(f), f.doubles ? '더블' : '싱글', f.team ? '내 팀으로' : '팀 없이 바로'].filter(Boolean).join(' · ') : ''}</small></span>
+				<button class="btn small" disabled={!f} onClick={() => f && setSub({ guide: f.id })}>규칙</button>
 				<button class="btn small" disabled={!!client.searching} onClick={() => setPicking(true)}>형식 바꾸기</button>
 			</div>
+			{favs.length > 0 && <div class="ps-chips ps-favs">{favs.map(x => <button class={'ps-chip' + (x.id === f?.id ? ' on' : '')} disabled={!!client.searching} onClick={() => { setFmt(x.id); save('ps-fmt', x.id); }}>★ {fmtShort(x).replace(/^\[9세대( Champions)?\] /, (_m, c) => c ? '챔피언스 ' : '')}</button>)}</div>}
 			{f?.team && <div class="ps-fmt-box">
 				<span class="grow"><b>{team ? team.name : '팀을 골라 주세요'}</b>{team ? <span class="preview-row">{team.sets.map(x => <MiniSprite species={x.species} gen={team.gen as any} size={32} shiny={x.shiny} />)}</span> : <small>이 형식은 내 팀으로 대전해요</small>}</span>
 				<button class="btn small" disabled={!!client.searching} onClick={() => setTeamPick({ title: '팀 고르기' })}>{team ? '팀 바꾸기' : '팀 고르기'}</button>
@@ -209,15 +244,20 @@ function PSHome({ client, done }: { client: PSClient; done: (a: Act) => void }) 
 						<button class="btn small" type="submit" disabled={!!client.searching}>도전</button>
 					</form>}
 			</div>
-			{popup && <Modal title="쇼다운 서버" onClose={() => setPopup('')}><p class="ps-popup">{popup}</p><button class="btn primary ps-wide" onClick={() => setPopup('')}>확인</button></Modal>}
+			<div class="ps-box col ps-bgm"><span><b>배틀 음악 · 배경</b> <small class="muted">쇼다운 배틀에서 쓸 것</small></span><BgmRow /></div>
 			</>}
-			<p class="muted small">배틀 중 왼쪽 위에서 타이머를 켤 수 있고, 말풍선 버튼으로 채팅합니다. 이 앱의 전적·BP 에는 남지 않아요 — 레이팅은 쇼다운 계정에 쌓입니다. 쇼다운의 이용 규칙이 그대로 적용됩니다.</p>
-		</>}
+			<p class="muted small">배틀 중 왼쪽 위에서 타이머를 켤 수 있고, 말풍선 버튼으로 채팅합니다. 배틀 메뉴의 「로비로」로 나오면 배틀을 둔 채 다른 배틀을 찾거나 열 수 있어요. 이 앱의 전적·BP 에는 남지 않아요 — 레이팅은 쇼다운 계정에 쌓입니다. 쇼다운의 이용 규칙이 그대로 적용됩니다.</p>
+		</div>
+		{wide && <div class="ps-col chat"><ChatTab client={client} tall /></div>}
+		</div>}
+		{popup && <Modal title="쇼다운 서버" onClose={() => setPopup('')}><p class="ps-popup">{popup}</p><button class="btn primary ps-wide" onClick={() => setPopup('')}>확인</button></Modal>}
 	</Screen>;
 }
 
 export async function runShowdown() {
 	const client = new PSClient();
+	client.onBattleBg = () => toast('새 배틀이 시작됐어요 — 메뉴의 「로비로」에서 열 수 있어요');
+	client.onTurn = b => toast(`다른 배틀(vs ${b.oppName || '상대'})에서 내 차례예요`);
 	try {
 		while (true) {
 			const a = await ask<Act>(r => <PSHome key={Math.random()} client={client} done={r} />);
@@ -225,16 +265,16 @@ export async function runShowdown() {
 			const b = a.battle;
 			if (b.needPreview) {
 				const go = await ask<boolean>(r => <TeamPreview key={Math.random()} b={b} done={r} />);
-				if (!go) { b.leave(); continue; }
+				if (!go) { if (!b.ended && b.keep) { b.keep = false; b.detach(); } else b.leave(); continue; }
 			}
 			const setup: BattleSetup = {
 				gen: 9 as any, doubles: b.doubles, aiSkill: 0, noRecord: true, label: b.spectate ? '쇼다운 관전' : '쇼다운', bg: 'field',
-				p1: { name: b.myName, team: b.myTeam(), sprite: b.spectate ? undefined : playerSprite() },
-				p2: { name: b.oppName, team: [] },
+				p1: { name: b.myName, team: b.myTeam(), sprite: b.spectate ? b.myAvatar || undefined : myAvatar(client) },
+				p2: { name: b.oppName, team: [], sprite: b.oppAvatar || undefined },
 				online: b as any,
 			};
 			try { await ask<BattleResult>(resolve => <BattleView key={Math.random()} setup={setup} onEnd={resolve} />); }
-			finally { b.leave(); }
+			finally { if (b.keep && !b.ended) { b.keep = false; b.detach(); } else b.leave(); }
 		}
 	} finally { client.close(); }
 }

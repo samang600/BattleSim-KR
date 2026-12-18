@@ -53,7 +53,17 @@ export function parseFormats(parts: string[]): PSFormat[] {
 export interface PSChatLine { who: string; text: string; /** 안내 줄(타이머·입장 등) */ sys?: boolean; mine?: boolean; at: number }
 
 /** 채팅 방(채널) 하나 · 귓속말 상대 하나 */
-export interface PSRoom { id: string; title: string; users: number; lines: PSChatLine[]; unread: number; pm?: boolean }
+export interface PSRoom { id: string; title: string; users: number; lines: PSChatLine[]; unread: number; pm?: boolean; /** 접속자 (id → 등급 기호 + 이름) */ who: Map<string, string>; /** 방 소개·공지(서버가 보낸 꾸민 글에서 글자만) */ notes: string[] }
+/** 서버가 보낸 꾸민 글(HTML) → 글자만. 줄바꿈은 살림 */
+export function htmlText(h: string): string {
+	return h.replace(/<(br|\/p|\/div|\/li|\/tr|\/h\d|hr)[^>]*>/gi, '\n').replace(/<(script|style)[\s\S]*?<\/\1>/gi, '').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#(\d+);/g, (_m, n) => String.fromCharCode(+n)).replace(/&[a-z]+;/g, ' ')
+		.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+}
+/** 형식별 레이팅 한 줄 */
+export interface PSRating { format: string; elo: number; gxe: number; w: number; l: number; t: number }
+/** 쇼다운의 트레이너 그림 id → 스프라이트 이름. 옛 번호는 기본 그림 몇 개만 알고, 계정 전용 그림(#…)은 못 그림 */
+const AVATAR_NUM: { [n: string]: string } = { 1: 'lucas', 2: 'dawn', 101: 'ethan', 102: 'lyra', 169: 'hilbert', 170: 'hilda', 265: 'nate', 266: 'rosa' };
+export function avatarSprite(a: string): string { const s = String(a || '').trim(); return AVATAR_NUM[s] || (/^[a-z][a-z0-9-]*$/.test(s) ? s : ''); }
 const cleanName = (s: string) => s.replace(/^[^A-Za-z0-9가-힣]/, '').replace(/@.*$/, '').trim();
 /** 채팅 글: 서버 명령 줄(/log·/raw·/uhtml …)은 버리고 /me 만 풀어 씀. 버릴 줄이면 '' */
 const chatText = (t: string) => t.startsWith('/me ') ? `* ${t.slice(4)}` : t.startsWith('//') ? t.slice(1) : t.startsWith('/') || t.startsWith('!') ? '' : t;
@@ -91,6 +101,12 @@ export class PSClient {
 	roomList: { id: string; title: string; desc: string; users: number }[] = [];
 	battleList: { id: string; p1: string; p2: string; elo: number }[] | null = null;
 	games: { id: string; title: string }[] = [];
+	/** 내 쇼다운 트레이너 그림 (서버의 avatar id) */
+	avatar = '';
+	/** 보고 있지 않은 배틀에서 내 차례가 왔을 때 */
+	onTurn: ((b: PSBattle) => void) | null = null;
+	/** 로비 화면이 떠 있지 않을 때(다른 배틀 중) 새 배틀이 시작됨 */
+	onBattleBg: ((b: PSBattle) => void) | null = null;
 	private want = new Map<string, 'rejoin' | 'watch'>();
 	private challWait: (() => void)[] = [];
 
@@ -124,7 +140,7 @@ export class PSClient {
 				if (w === 'watch') b.spectate = true; else if (w === 'rejoin') b.rejoin = true;
 				this.battles.set(room, b);
 				this.searching = '';
-				this.onBattle?.(b);
+				(this.onBattle || this.onBattleBg)?.(b);
 				this.onChange?.();
 			}
 			b.receive(lines);
@@ -148,6 +164,7 @@ export class PSClient {
 				// 이름 앞의 기호(‽ 잠김·! 등)는 떼고, 뒤의 @상태 도 뗌
 				this.name = (p[2] || '').trim().replace(/^[^A-Za-z0-9가-힣]+/, '').replace(/@.*$/, '');
 				this.loggedIn = p[3] === '1';
+				if (p[4]) this.avatar = String(p[4]).replace(/^#/, '');
 				this.onChange?.();
 				break;
 			}
@@ -174,17 +191,27 @@ export class PSClient {
 		let r = this.rooms.get(id);
 		for (const line of lines) {
 			const p = line.split('|'), cmd = p[1];
-			if (cmd === 'init') { if (!r) this.rooms.set(id, r = { id, title: id, users: 0, lines: [], unread: 0 }); continue; }
+			if (cmd === 'init') { if (!r) this.rooms.set(id, r = { id, title: id, users: 0, lines: [], unread: 0, who: new Map(), notes: [] }); continue; }
 			if (cmd === 'noinit') { this.onPopup?.(p[2] === 'nonexistent' ? '그런 방이 없어요' : (p[3] || '그 방에는 들어갈 수 없어요')); if (this.chatSel === id) this.chatSel = ''; continue; }
 			if (!r) continue;
 			if (cmd === 'deinit') { this.rooms.delete(id); if (this.chatSel === id) this.chatSel = ''; r = undefined; continue; }
 			if (cmd === 'title') r.title = p[2] || id;
-			else if (cmd === 'users') r.users = parseInt(p[2], 10) || 0;
-			else if (cmd === 'j' || cmd === 'J' || cmd === 'join') r.users++;
-			else if (cmd === 'l' || cmd === 'L' || cmd === 'leave') r.users = Math.max(0, r.users - 1);
+			else if (cmd === 'users') {
+				const list = p.slice(2).join('|').split(','); r.users = parseInt(list[0], 10) || 0; r.who.clear();
+				for (const u of list.slice(1)) { const nm = u.replace(/@.*$/, ''); if (toID(nm)) r.who.set(toID(nm), nm); }
+			}
+			else if (cmd === 'j' || cmd === 'J' || cmd === 'join') { const nm = (p[2] || '').replace(/@.*$/, ''); if (toID(nm) && !r.who.has(toID(nm))) { r.who.set(toID(nm), nm); r.users++; } }
+			else if (cmd === 'l' || cmd === 'L' || cmd === 'leave') { if (r.who.delete(toID(p[2] || ''))) r.users = Math.max(0, r.users - 1); }
+			else if (cmd === 'n' || cmd === 'N' || cmd === 'name') { const nm = (p[2] || '').replace(/@.*$/, ''); r.who.delete(toID(p[3] || '')); if (toID(nm)) r.who.set(toID(nm), nm); }
+			else if (cmd === 'raw' || cmd === 'html' || cmd === 'uhtml') {
+				const t = htmlText(p.slice(cmd === 'uhtml' ? 3 : 2).join('|')).slice(0, 1200);
+				if (t.length > 3 && !r.notes.includes(t)) { r.notes.push(t); if (r.notes.length > 12) r.notes.shift(); }
+			}
 			else if (cmd === 'c' || cmd === 'chat' || cmd === 'c:') {
-				const q = cmd === 'c:' ? p.slice(3) : p.slice(2), who = cleanName(q[0] || ''), text = chatText(q.slice(1).join('|'));
-				if (text) this.pushLine(r, { who, text: text.slice(0, 300), mine: toID(who) === toID(this.name), at: Date.now() });
+				const q = cmd === 'c:' ? p.slice(3) : p.slice(2), who = cleanName(q[0] || ''), raw = q.slice(1).join('|'), text = chatText(raw);
+				const at = cmd === 'c:' && +p[2] ? +p[2] * 1000 : Date.now();
+				if (text) this.pushLine(r, { who, text: text.slice(0, 300), mine: toID(who) === toID(this.name), at });
+				else if (/^\/(raw|html|announce) /.test(raw)) { const t = htmlText(raw.replace(/^\/\w+ /, '')).slice(0, 600); if (t.length > 3) this.pushLine(r, { who: '', text: t, sys: true, at }); }
 			}
 		}
 		this.onChange?.();
@@ -202,8 +229,17 @@ export class PSClient {
 	/** 귓속말 대화 열기 */
 	openPM(name: string): string {
 		const id = 'pm:' + toID(name); if (id === 'pm:') return '';
-		if (!this.rooms.has(id)) this.rooms.set(id, { id, title: name.trim(), users: 0, lines: [], unread: 0, pm: true });
+		if (!this.rooms.has(id)) this.rooms.set(id, { id, title: name.trim(), users: 0, lines: [], unread: 0, pm: true, who: new Map(), notes: [] });
 		this.chatSel = id; this.onChange?.(); return id;
+	}
+	/** 내 쇼다운 트레이너 그림 바꾸기 (서버의 그림 이름) */
+	setAvatar(id: string) { const a = id.replace(/[^a-z0-9-]/g, ''); if (a) { this.send('', `/avatar ${a}`); this.avatar = a; this.onChange?.(); } }
+	/** 형식별 레이팅 (쇼다운 로그인 서버의 공개 정보 — 우리 서버가 전달) */
+	async ratings(name = this.name): Promise<PSRating[]> {
+		const res = await fetch(httpUrl('/ps-ladder?user=' + encodeURIComponent(toID(name))));
+		const out = await res.json().catch(() => null);
+		if (!res.ok || !Array.isArray(out)) throw new Error((out && out.error) || '레이팅을 받지 못했어요');
+		return out.map((r: any) => ({ format: String(r.formatid || ''), elo: Math.round(+r.elo || 1000), gxe: +r.gxe || 0, w: +r.w || 0, l: +r.l || 0, t: +r.t || 0 })).filter(r => r.format).sort((a, b) => b.elo - a.elo);
 	}
 	queryBattles(format: string) { this.battleList = null; this.send('', `/cmd roomlist ${format}`); this.onChange?.(); }
 	watch(id: string) { this.want.set(id, 'watch'); this.send('', `/join ${id}`); }
@@ -243,7 +279,7 @@ export class PSClient {
 		} else {
 			const text = chatText(msg); if (!text || !toID(who)) return;
 			const id = 'pm:' + toID(who); let r = this.rooms.get(id);
-			if (!r) this.rooms.set(id, r = { id, title: who, users: 0, lines: [], unread: 0, pm: true });
+			if (!r) this.rooms.set(id, r = { id, title: who, users: 0, lines: [], unread: 0, pm: true, who: new Map(), notes: [] });
 			this.pushLine(r, { who: a, text: text.slice(0, 300), mine, at: Date.now() });
 			this.onChange?.();
 		}
@@ -288,8 +324,13 @@ export class PSBattle {
 	format = '';
 	doubles = false;
 	battle: any;
-	private buf: string[] = [];        // 화면이 뜨기 전까지 받은 줄 (서버 기준 그대로)
+	/** 받은 배틀 줄 전부 (서버 기준 그대로) · 그 가운데 대역 battle 에 반영한 줄 수 */
+	private hist: string[] = [];
+	private tracked = 0;
 	private started = false;
+	private everStarted = false;
+	/** 배틀 화면에서 「로비로」를 눌렀을 때 (배틀은 계속됨) */
+	onExit: (() => void) | null = null;
 	private lastReq: any = null;
 	private poke: any = null;
 	private readyFns: (() => void)[] = [];
@@ -329,6 +370,14 @@ export class PSBattle {
 		return new Promise(res => this.readyFns.push(res));
 	}
 	private isReady() { return !!this.names.p1 && !!this.names.p2 && (this.spectate || (!!this.mySide && !!this.p1Request?.side)); }
+	/** 서버가 알려 준 두 사람의 트레이너 그림 */
+	avatars: { p1: string; p2: string } = { p1: '', p2: '' };
+	get oppAvatar() { return avatarSprite(this.mySide ? this.avatars[other(this.mySide)] : this.spectate ? this.avatars.p2 : ''); }
+	get myAvatar() { return avatarSprite(this.mySide ? this.avatars[this.mySide] : this.spectate ? this.avatars.p1 : this.client.avatar); }
+	/** 화면이 떠 있지 않은가 (로비에 나와 있음) */
+	get away() { return !this.started; }
+	/** 로비로 나올 때 배틀을 그대로 둘지 (battle.tsx 의 「로비로」) */
+	keep = false;
 	get myName() { return this.mySide ? this.names[this.mySide] : this.spectate ? this.names.p1 : this.client.name; }
 	get oppName() { return this.mySide ? this.names[other(this.mySide)] : this.spectate ? this.names.p2 : ''; }
 	private get flip() { return this.mySide === 'p2'; }
@@ -391,14 +440,15 @@ export class PSBattle {
 			if (cmd === 'inactive' || cmd === 'inactiveoff') { this.timerMsg(cmd, p.slice(2).join('|')); continue; }
 			if (cmd === 'c' || cmd === 'chat' || cmd === 'c:') { const q = cmd === 'c:' ? p.slice(3) : p.slice(2); this.chatMsg(q[0] || '', q.slice(1).join('|')); continue; }
 			if ((cmd === 'j' || cmd === 'J' || cmd === 'join') && this.isReady()) { const n = (p[2] || '').replace(/^[^A-Za-z0-9가-힣]/, ''); if (n && toID(n) !== toID(this.names.p1) && toID(n) !== toID(this.names.p2)) this.say({ who: '', text: `${n} 님이 관전하러 왔습니다`, sys: true }); continue; }
-			if (cmd === 'player' && (p[2] === 'p1' || p[2] === 'p2')) { if (p[3]) this.names[p[2] as Side] = p[3]; else continue; }
+			if (cmd === 'player' && (p[2] === 'p1' || p[2] === 'p2')) { if (p[3]) { this.names[p[2] as Side] = p[3]; this.avatars[p[2] as Side] = p[4] || ''; } else continue; }
+			if (cmd === 'turn') this.turnNo = +p[2] || this.turnNo;
 			if (cmd === 'win') { this.ended = true; this.winner = p[2]; this.turnStart = 0; }
 			if (cmd === 'tie') { this.ended = true; this.winner = ''; this.turnStart = 0; }
 			if (SKIP.has(cmd)) continue;
 			out.push(line);
 		}
+		this.hist.push(...out);
 		if (!this.started) {
-			this.buf.push(...out);
 			if (this.isReady()) this.readyFns.splice(0).forEach(f => f());
 			if (this.ended) this.battleFns.splice(0).forEach(f => f());
 			this.onState?.();
@@ -409,6 +459,7 @@ export class PSBattle {
 	private deliver(raw: string[]) {
 		const lines = (this.flip ? raw.map(swapTok) : raw).map(l => this.ko(l));
 		for (const l of lines) { try { this.track(l); } catch {} }
+		this.tracked = this.hist.length;
 		clearTimeout(this.poke); this.poke = null;
 		if (this.onLines) this.onLines(lines); else this.backlog.push(...lines);
 	}
@@ -423,6 +474,8 @@ export class PSBattle {
 			if (this.isReady()) this.readyFns.splice(0).forEach(f => f());
 			if (r.side && !r.teamPreview && !r.wait) this.battleFns.splice(0).forEach(f => f());
 			this.onState?.();
+			if (this.myTurn && this.everStarted) this.client.onTurn?.(this);
+			this.client.onChange?.();
 			return;
 		}
 		// 요청만 따로 온 경우(배틀 줄 없이): 화면이 다시 고르기로 넘어가게 빈 줄을 보냄. 줄이 곧 따라오면 그쪽에 맡김
@@ -437,11 +490,14 @@ export class PSBattle {
 	/** 배틀 시작 줄 (화면이 뜨기 전에 받아 둔 것 전부) */
 	start(): string[] {
 		this.started = true;
-		const raw = this.buf.splice(0);
-		const lines = (this.flip ? raw.map(swapTok) : raw).map(l => this.ko(l));
-		for (const l of lines) { try { this.track(l); } catch {} }
+		const lines = (this.flip ? this.hist.map(swapTok) : this.hist).map(l => this.ko(l));
+		for (const l of lines.slice(this.tracked)) { try { this.track(l); } catch {} }
+		this.tracked = this.hist.length;
 		if (this.p1Request) { try { this.syncOwn(this.p1Request); } catch {} }
-		if (this.spectate || this.rejoin) { this.backlog.push(...lines); return []; }   // 이미 진행된 배틀: 화면이 빠르게 따라잡음
+		// 이미 진행된 배틀(관전·돌아옴·다른 배틀을 하다 옴): 화면이 지난 줄을 빠르게 따라잡음
+		const fresh = !this.everStarted && !this.spectate && !this.rejoin && !this.hist.some(l => /^\|turn\|([2-9]|\d\d)/.test(l));
+		this.everStarted = true; this.backlog = [];
+		if (!fresh) { this.backlog.push(...lines); return []; }
 		return lines;
 	}
 	choose(choice: string): string[] | null {
@@ -453,8 +509,13 @@ export class PSBattle {
 		return [];
 	}
 	forfeit(): string[] { this.client.send(this.room, '/forfeit'); return []; }
+	/** 배틀 화면을 닫되 방에는 남음 — 줄은 계속 쌓이고, 다시 열면 따라잡음 */
+	detach() { this.started = false; this.onLines = this.onDesync = this.onCatchUp = null; this.onChat = null; clearTimeout(this.poke); this.poke = null; }
+	/** 지금 내가 골라야 하는가 */
+	get myTurn() { const r = this.p1Request; return !this.ended && !this.spectate && !!r && !r.wait && !!(r.active || r.forceSwitch || r.teamPreview); }
+	turnNo = 0;
 	/** 배틀 화면을 떠날 때 방에서도 나감 */
-	leave() { this.client.send('', `/leave ${this.room}`); this.client.battles.delete(this.room); }
+	leave() { this.detach(); this.client.send('', `/leave ${this.room}`); this.client.battles.delete(this.room); this.client.onChange?.(); }
 	dropped() { if (this.ended) return; this.ended = true; this.winner = ''; this.battleFns.splice(0).forEach(f => f()); this.onState?.(); this.onDesync?.('쇼다운 서버와 연결이 끊어졌어요'); }
 	sendEmote() {}
 	private say(l: Omit<PSChatLine, 'at'>) {

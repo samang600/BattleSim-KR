@@ -5,6 +5,8 @@ import { load, save, loadRecords, loadSettings, saveSettings } from './store';
 import { onBattleEnd } from './battle-hooks';
 import { loadStats, analyze, ACHIEVEMENTS, achTier, checkAchievements, type Ach, type Stats, CHAMP_ON, champSave } from './stats';
 import { speciesData, toID, RAW, typeKo } from './data';
+declare const __DEV_BUILD__: boolean;
+import { PS_TRAINER_IDS, psTrainerName, psTrainerGroup, addTrainerNames } from './ps-trainers';
 import TRAINER_CLASSES from './gen/trainer-classes.json';
 import { REGIONS, NAMED, namedSprite } from './trainers';
 import { PLAYER_SPRITES } from './trainer-lines';
@@ -350,6 +352,16 @@ function trainerItems(): Item[] {
 		out.push({ id: 'tr:' + sp, slot: 'trainer', name: t.name, desc: t.title, price: ROLE_PRICE[t.role] || 60, v: sp, grp: r === '애니메이션' ? '네임드 · 애니메이션' : '네임드 · ' + r });
 	}
 	for (const [sp, name] of OTHER_PEOPLE) { if (seen.has(sp)) continue; seen.add(sp); out.push({ id: 'tr:' + sp, slot: 'trainer', name, price: 50, v: sp, grp: '그 밖의 인물' }); }
+	// 쇼다운 스프라이트 서버에는 있지만 이 앱의 트레이너가 쓰지 않는 그림 (개발자 빌드에서 시험 중)
+	if (typeof __DEV_BUILD__ !== 'undefined' && __DEV_BUILD__) {
+		addTrainerNames(OTHER_PEOPLE);
+		const used = new Set<string>();   // 상대 트레이너로 이미 나오는 그림은 뺌
+		for (const c of (TRAINER_CLASSES as any).classes as any[]) for (const sp of [...(c.sprites_m || []), ...(c.sprites_f || [])]) used.add(sp);
+		const rest = PS_TRAINER_IDS.filter(sp => !seen.has(sp) && !used.has(sp) && sp !== 'unknown' && sp !== 'unknownf');
+		const order = (g: string) => g.endsWith('기본') ? 0 : g.endsWith('다른 옷') ? 1 : /(\d)세대풍/.test(g) ? 1 + +/(\d)세대풍/.exec(g)![1] : g.endsWith('마스터즈풍') ? 11 : 12;
+		rest.map(sp => ({ sp, g: psTrainerGroup(sp) })).sort((a, b) => order(a.g) - order(b.g))
+			.forEach(({ sp, g }) => out.push({ id: 'tr:' + sp, slot: 'trainer', name: psTrainerName(sp), desc: sp, price: 40, v: sp, grp: g }));
+	}
 	return out;
 }
 export const itemById = (id: string) => ITEMS.find(i => i.id === id);
