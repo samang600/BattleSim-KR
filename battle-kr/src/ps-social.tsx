@@ -75,7 +75,6 @@ export function ChatTab({ client, tall }: { client: PSClient; /** 넓은 화면�
 				<input value={text} maxLength={280} placeholder="메시지 입력" onInput={e => setText((e.target as HTMLInputElement).value)} />
 				<button class="btn primary" type="submit">보내기</button>
 			</form>
-			<p class="muted small">쇼다운의 공개 채팅입니다. 방마다 쓰는 언어와 규칙이 있어요.</p>
 		</>}
 	</div>;
 }
