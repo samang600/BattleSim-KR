@@ -4372,3 +4372,17 @@ button.shop-grp.fold::after { content: none; }
 #room-note.show { display: block; } #room-note.top { top: calc(8px + var(--safe-top, 0px)); } #room-note.bottom { bottom: calc(16px + var(--safe-bottom, 0px)); }
 .lb-notify { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin: 6px 3px; padding: 8px 10px; background: rgba(10, 15, 24, .72); border: 2px solid #2a3442; }
 .lb-notify span { display: flex; flex-direction: column; min-width: 0; } .lb-notify b { font-weight: normal; font-size: 14px; } .lb-notify small { font-size: 11.5px; color: #9fb0c8; } .lb-notify .seg { margin: 0; } .lb-notify .seg button { display: flex; align-items: center; justify-content: center; }
+
+/* 쇼다운 서버의 꾸민 글(방 소개·공지·배너): 쇼다운처럼 밝은 상자에 — 글쓴이가 밝은 바탕을 전제로 색을 넣기 때문 */
+.psh { flex: none; margin: 2px 0; padding: 6px 8px; max-width: 100%; box-sizing: border-box; overflow-x: auto; font-size: 13px; line-height: 1.5; color: #1a2230; background: #f1f4f9; border: 2px solid #6688aa; word-break: break-word; -webkit-user-select: text; user-select: text; }
+.psh img { max-width: 100%; height: auto; vertical-align: middle; image-rendering: auto; }
+.psh a[href] { color: #2a5cc0; text-decoration: underline; cursor: pointer; }
+.psh:has(> [class^="psh-broadcast"]:only-child), .psh:has(> .psh-infobox:only-child) { padding: 0; } .psh > .psh-infobox:only-child { margin: 0; padding: 6px 8px; }
+.psh b, .psh strong { font-weight: normal; color: #0a1220; text-shadow: 1px 0 0 currentColor; }
+.psh table { border-collapse: collapse; max-width: 100%; } .psh td, .psh th { padding: 2px 4px; }
+.psh h1, .psh h2, .psh h3, .psh h4 { margin: 4px 0; font-weight: normal; font-size: 15px; } .psh p { margin: 4px 0; } .psh ul, .psh ol { margin: 4px 0; padding-left: 20px; } .psh hr { border: 0; border-top: 2px solid #9fb0c8; }
+.psh details summary { cursor: pointer; }
+.psh .psh-infobox { margin: 2px 0; } .psh .psh-infobox-limited { max-height: 200px; overflow: auto; }
+.psh-broadcast-blue, .psh .psh-broadcast-blue { color: #fff; background: #6688aa; border-color: #4a6a8c; padding: 6px 8px; } .psh .psh-broadcast-red { color: #fff; background: #a04848; padding: 6px 8px; } .psh .psh-broadcast-green { color: #fff; background: #4a8a58; padding: 6px 8px; }
+.psh-broadcast-blue b, .psh .psh-broadcast-blue b, .psh .psh-broadcast-red b, .psh .psh-broadcast-green b { color: #fff; } .psh .psh-broadcast-blue a[href], .psh .psh-broadcast-red a[href], .psh .psh-broadcast-green a[href] { color: #cfe4ff; }
+.psh .psh-user { color: #2a5cc0; }

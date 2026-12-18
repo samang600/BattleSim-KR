@@ -25,8 +25,16 @@ export const hhmm = (at: number) => { const d = new Date(at); return `${String(d
 export function EmojiBar({ onPick }: { onPick: (e: string) => void }) {
 	return <div class="ps-emoji">{EMOJI.map(e => <button type="button" onClick={() => onPick(e)}>{e}</button>)}</div>;
 }
-/** 채팅 한 줄 (시각 · 이름 · 글) */
+/** 서버의 꾸민 글 상자 (ps-html.ts 가 걸러 낸 HTML). 링크는 앱 밖 브라우저로 */
+export function RichBox({ html, cls = '' }: { html: string; cls?: string }) {
+	const open = (e: Event) => { const a = (e.target as HTMLElement)?.closest?.('a[href]') as HTMLAnchorElement | null; if (!a) return; e.preventDefault(); e.stopPropagation();
+		const nat = (window as any).BattleSimNative; if (nat?.openUrl) nat.openUrl(a.href); else window.open(a.href, '_blank', 'noopener'); };
+	return <div class={'psh ' + cls} onClick={open} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+/** 채팅 한 줄 (시각 · 이름 · 글). 꾸민 글은 상자로 */
 export function ChatLine({ l }: { l: PSChatLine }) {
+	if (l.html) return <RichBox html={l.html} />;
+	if (l.ann) return <div class="psh psh-broadcast-blue"><b>{l.text}</b></div>;
 	return l.sys ? <span class="sys"><time>{hhmm(l.at)}</time>{l.text}</span> : <span><time>{hhmm(l.at)}</time><b class={l.mine ? 'me' : ''}>{l.who}:</b> {l.text}</span>;
 }
 /** 배틀 채팅. dock = 넓은 화면의 배틀 기록 아래에 늘 펴 둔 칸 */

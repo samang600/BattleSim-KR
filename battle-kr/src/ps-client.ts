@@ -2,6 +2,7 @@
  *  배틀 계산은 서버가 하고, 앱은 서버가 보내는 배틀 기록(프로토콜 줄)과 선택 요청만 받아 화면에 그린다.
  *  — 접속: 웹소켓(sim3.psim.us). 로그인: 쇼다운 로그인 서버가 다른 사이트의 요청(CORS)을 받지 않아 우리 서버(`/ps-login`)가 그대로 전달만 함(비밀번호는 저장·기록하지 않음).
  *  — 배틀 화면(ui/battle.tsx)은 원래 내 엔진의 Battle 객체를 들여다보므로, 서버가 알려 준 것만으로 채운 대역(`battle`)을 내놓는다. 예상 데미지처럼 상대 정보가 필요한 계산은 꺼 둠 */
+import { cleanHtml } from './ps-html';
 import { Dex } from '../../sim/dex';
 import { httpUrl } from './online';
 import { Teams } from '../../sim/teams';
@@ -50,10 +51,10 @@ export function parseFormats(parts: string[]): PSFormat[] {
 	return out;
 }
 /** 배틀 방의 채팅 한 줄 */
-export interface PSChatLine { who: string; text: string; /** 안내 줄(타이머·입장 등) */ sys?: boolean; mine?: boolean; at: number }
+export interface PSChatLine { /** 서버가 보낸 꾸민 글(걸러 낸 HTML) — 있으면 상자로 그림 */ html?: string; /** 나중에 바뀌는 상자의 이름 (uhtml) */ key?: string; /** 공지 띠 (/announce) */ ann?: boolean; who: string; text: string; /** 안내 줄(타이머·입장 등) */ sys?: boolean; mine?: boolean; at: number }
 
 /** 채팅 방(채널) 하나 · 귓속말 상대 하나 */
-export interface PSRoom { id: string; title: string; users: number; lines: PSChatLine[]; unread: number; pm?: boolean; /** 접속자 (id → 등급 기호 + 이름) */ who: Map<string, string>; /** 방 소개·공지(서버가 보낸 꾸민 글에서 글자만) */ notes: string[] }
+export interface PSRoom { id: string; title: string; users: number; lines: PSChatLine[]; unread: number; pm?: boolean; /** 접속자 (id → 등급 기호 + 이름) */ who: Map<string, string>; /** 방 소개·공지 (글자만 뽑은 것 + 걸러 낸 HTML) */ notes: { text: string; html: string }[] }
 /** 서버가 보낸 꾸민 글(HTML) → 글자만. 줄바꿈은 살림 */
 export function htmlText(h: string): string {
 	return h.replace(/<(br|\/p|\/div|\/li|\/tr|\/h\d|hr)[^>]*>/gi, '\n').replace(/<(script|style)[\s\S]*?<\/\1>/gi, '').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#(\d+);/g, (_m, n) => String.fromCharCode(+n)).replace(/&[a-z]+;/g, ' ')
@@ -203,18 +204,27 @@ export class PSClient {
 			else if (cmd === 'j' || cmd === 'J' || cmd === 'join') { const nm = (p[2] || '').replace(/@.*$/, ''); if (toID(nm) && !r.who.has(toID(nm))) { r.who.set(toID(nm), nm); r.users++; } }
 			else if (cmd === 'l' || cmd === 'L' || cmd === 'leave') { if (r.who.delete(toID(p[2] || ''))) r.users = Math.max(0, r.users - 1); }
 			else if (cmd === 'n' || cmd === 'N' || cmd === 'name') { const nm = (p[2] || '').replace(/@.*$/, ''); r.who.delete(toID(p[3] || '')); if (toID(nm)) r.who.set(toID(nm), nm); }
-			else if (cmd === 'raw' || cmd === 'html' || cmd === 'uhtml') {
-				const t = htmlText(p.slice(cmd === 'uhtml' ? 3 : 2).join('|')).slice(0, 1200);
-				if (t.length > 3 && !r.notes.includes(t)) { r.notes.push(t); if (r.notes.length > 12) r.notes.shift(); }
-			}
+			else if (cmd === 'raw' || cmd === 'html' || cmd === 'uhtml' || cmd === 'uhtmlchange') this.richLine(r, p.slice(cmd.startsWith('uhtml') ? 3 : 2).join('|'), cmd.startsWith('uhtml') ? p[2] : '', cmd === 'uhtmlchange', Date.now())
 			else if (cmd === 'c' || cmd === 'chat' || cmd === 'c:') {
 				const q = cmd === 'c:' ? p.slice(3) : p.slice(2), who = cleanName(q[0] || ''), raw = q.slice(1).join('|'), text = chatText(raw);
 				const at = cmd === 'c:' && +p[2] ? +p[2] * 1000 : Date.now();
 				if (text) this.pushLine(r, { who, text: text.slice(0, 300), mine: toID(who) === toID(this.name), at });
-				else if (/^\/(raw|html|announce) /.test(raw)) { const t = htmlText(raw.replace(/^\/\w+ /, '')).slice(0, 600); if (t.length > 3) this.pushLine(r, { who: '', text: t, sys: true, at }); }
+				else if (/^\/(raw|html) /.test(raw)) this.richLine(r, raw.replace(/^\/\w+ /, ''), '', false, at);
+				else if (/^\/uhtml(change)? /.test(raw)) { const b = raw.replace(/^\/\w+ /, ''), i = b.indexOf(','); if (i > 0) this.richLine(r, b.slice(i + 1), b.slice(0, i).trim(), raw.startsWith('/uhtmlchange'), at); }
+				else if (raw.startsWith('/announce ')) { const t = raw.slice(10).trim().slice(0, 600); if (t) { this.pushLine(r, { who, text: t, sys: true, ann: true, at }); this.note(r, t, ''); } }
 			}
 		}
 		this.onChange?.();
+	}
+	private note(r: PSRoom, text: string, html: string) { if ((html || text.length > 3) && !r.notes.some(n => n.text === text && n.html === html)) { r.notes.push({ text, html }); if (r.notes.length > 12) r.notes.shift(); } }
+	/** 방 소개·공지·배너 같은 꾸민 글 한 덩이: 대화 흐름에 상자로 넣고 공지 목록에도 남김. 이름(key)이 같은 상자는 내용만 바꿈 */
+	private richLine(r: PSRoom, src: string, key: string, change: boolean, at: number) {
+		const html = cleanHtml(src), text = htmlText(src).slice(0, 1200);
+		const old = key ? r.lines.find(l => l.key === key) : undefined;
+		if (old) { if (!html) r.lines.splice(r.lines.indexOf(old), 1); else { old.html = html; old.text = text; } if (html) this.note(r, text || '(그림)', html); return; }
+		if (!html || change) return;
+		r.lines.push({ who: '', text, html, key: key || undefined, sys: true, at }); if (r.lines.length > 150) r.lines.shift();
+		this.note(r, text || '(그림)', html);
 	}
 	private pushLine(r: PSRoom, l: PSChatLine) { r.lines.push(l); if (r.lines.length > 150) r.lines.shift(); if (!l.mine && this.chatSel !== r.id) r.unread++; }
 	queryRooms() { this.send('', '/cmd rooms'); }

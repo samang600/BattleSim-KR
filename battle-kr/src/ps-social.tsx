@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'preact/hooks';
 import { toast } from './ui/core';
 import type { PSClient, PSFormat } from './ps-client';
 import { load, save } from './store';
-import { ChatLine, EmojiBar } from './ps-battle-ui';
+import { ChatLine, EmojiBar, RichBox } from './ps-battle-ui';
 
 /** 즐겨찾는 채팅 방 (저장 `ps-room-fav`) */
 interface FavRoom { id: string; title: string }
@@ -63,8 +63,8 @@ export function ChatTab({ client, tall }: { client: PSClient; /** 넓은 화면�
 				<span class="sys">이름을 누르면 귓속말을 엽니다</span>
 			</div> : panel === 'notes' && !room.pm ? <div class="ps-chat-list room">
 				{!room.notes.length && <span class="sys">이 방에 들어온 뒤 받은 소개·공지가 없어요</span>}
-				{room.notes.map(n => <p class="ps-note">{n}</p>)}
-				<span class="sys">방에 들어갈 때 서버가 보낸 소개 글과 그 뒤의 공지를 글자만 옮긴 것이에요 (그림·버튼은 빠짐)</span>
+				{room.notes.map(n => n.html ? <RichBox html={n.html} /> : <div class="psh psh-broadcast-blue"><b>{n.text}</b></div>)}
+				<span class="sys">방에 들어갈 때 서버가 보낸 소개 글과 그 뒤의 공지를 모아 둔 곳이에요 (서버 명령 버튼·동영상은 빠짐)</span>
 			</div> : <div class="ps-chat-list room" ref={listRef}>
 				{!room.lines.length && <span class="sys">{room.pm ? '아직 주고받은 말이 없어요' : '새 대화를 기다리는 중…'}</span>}
 				{room.lines.map(l => <ChatLine l={l} />)}
