@@ -6,8 +6,8 @@ import { RAW, toID } from './data';
 import { load, save } from './store';
 import { registerCustomItems } from './ps/registry';
 
-declare const __DEV_BUILD__: boolean;
-export const CITEM_ON = typeof __DEV_BUILD__ !== 'undefined' && __DEV_BUILD__;
+/** v2.98 부터 정식 */
+export const CITEM_ON = true;
 export interface CItem { id: string; n: string; d?: string; /** 바탕으로 삼는 기존 도구 id 들 (첫 도구의 그림을 씀) */ base: string[] }
 const KEY = 'citems';
 export const CITEM_MAX = 40, IBASE_MAX = 3;

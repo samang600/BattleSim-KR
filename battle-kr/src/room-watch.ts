@@ -4,8 +4,8 @@ import { useState, useEffect } from 'preact/hooks';
 import { watchLobby, type RoomCard } from './online';
 import { loadSettings } from './store';
 
-declare const __DEV_BUILD__: boolean;
-export const ROOM_WATCH_ON = typeof __DEV_BUILD__ !== 'undefined' && __DEV_BUILD__;
+/** v2.98 부터 정식 */
+export const ROOM_WATCH_ON = true;
 let rooms: RoomCard[] | null = null, stop: (() => void) | null = null, seen: Set<string> | null = null;
 const subs = new Set<() => void>();
 const wanted = () => ROOM_WATCH_ON && (subs.size > 0 || !!loadSettings().roomNotify);

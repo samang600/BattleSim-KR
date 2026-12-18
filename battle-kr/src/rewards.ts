@@ -352,8 +352,8 @@ function trainerItems(): Item[] {
 		out.push({ id: 'tr:' + sp, slot: 'trainer', name: t.name, desc: t.title, price: ROLE_PRICE[t.role] || 60, v: sp, grp: r === '애니메이션' ? '네임드 · 애니메이션' : '네임드 · ' + r });
 	}
 	for (const [sp, name] of OTHER_PEOPLE) { if (seen.has(sp)) continue; seen.add(sp); out.push({ id: 'tr:' + sp, slot: 'trainer', name, price: 50, v: sp, grp: '그 밖의 인물' }); }
-	// 쇼다운 스프라이트 서버에는 있지만 이 앱의 트레이너가 쓰지 않는 그림 (개발자 빌드에서 시험 중)
-	if (typeof __DEV_BUILD__ !== 'undefined' && __DEV_BUILD__) {
+	// 쇼다운 스프라이트 서버에는 있지만 이 앱의 트레이너가 쓰지 않는 그림 (v2.98 부터 정식)
+	{
 		addTrainerNames(OTHER_PEOPLE);
 		const used = new Set<string>();   // 상대 트레이너로 이미 나오는 그림은 뺌
 		for (const c of (TRAINER_CLASSES as any).classes as any[]) for (const sp of [...(c.sprites_m || []), ...(c.sprites_f || [])]) used.add(sp);

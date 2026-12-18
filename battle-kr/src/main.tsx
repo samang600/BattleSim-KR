@@ -57,9 +57,9 @@ const MODES = [
 	{ id: 'daily', name: '오늘의 도전', sub: '', run: runDaily, color: '#d8a018', mon: 'pikachu' },
 	{ id: 'online', name: '온라인 대전', sub: '로비 · 친구 · 랜덤', run: runOnline, color: '#2a8fb0', mon: 'rotom' },
 ];
-// 챔피언스 모드·모드 고르기·새 메뉴(아케이드)는 v2.84 부터, 시나리오 모드(관동 편, 제작 중)는 v2.85 부터 정식 공개
+// 챔피언스 모드·모드 고르기·새 메뉴(아케이드)는 v2.84 부터 정식. 시나리오 모드(관동 편, 제작 중)는 v2.85~v2.97 에 공개했다가 v2.98 부터 타이틀에서 숨김(개발자 빌드에서만, 저장은 그대로)
 declare const __DEV_BUILD__: boolean;
-const SCENARIO_ON = true;
+const SCENARIO_ON = typeof __DEV_BUILD__ !== 'undefined' && __DEV_BUILD__;
 const NEW_UI = true;
 const FEATURED = ['tower', 'factory', 'rank'];
 const MORE = ['palace', 'ippitsu', 'pwt', 'boss', 'named', 'free', 'ctrainer', 'daily', 'online'];
@@ -70,8 +70,8 @@ const ALL_BIG_MODES: { id: string; name: string; sub: string; mon: string; cls: 
 	{ id: 'scenario', name: '시나리오 모드', sub: '관동 편 — 지방을 여행하며 인물의 이야기를 따라감', mon: 'bulbasaur', cls: 'scn', tag: '제작 중', run: () => runScenario(TOOLS) },
 	{ id: 'showdown', name: '쇼다운 모드', sub: 'Pokémon Showdown 서버에 접속해 전 세계 유저와 대전·채팅', mon: 'rotom', cls: 'psd', tag: '시험판', run: () => runShowdown() },
 ];
-/** 쇼다운 모드는 아직 개발자 빌드에서만 */
-const SHOWDOWN_ON = typeof __DEV_BUILD__ !== 'undefined' && __DEV_BUILD__;
+/** 쇼다운 모드는 v2.98 부터 정식 공개(시험판 표시) */
+const SHOWDOWN_ON = true;
 const BIG_MODES = ALL_BIG_MODES.filter(m => (m.id !== 'scenario' || SCENARIO_ON) && (m.id !== 'showdown' || SHOWDOWN_ON));
 
 /** 독립 모드(챔피언스·시나리오)에서도 쓰는 공용 화면. settings 의 onTitle = 「타이틀로 돌아가기」 단추 */
