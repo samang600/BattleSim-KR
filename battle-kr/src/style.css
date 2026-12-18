@@ -4431,3 +4431,21 @@ ul.ps-help li { padding-left: 10px; position: relative; } ul.ps-help li::before 
 .ps-chat > .ps-chips .ps-chip { flex: none; white-space: nowrap; padding: 4px 8px; }
 .ps-room-head { margin: 2px 3px; } .ps-room-head .btn.small { padding: 6px 8px; }
 .ps-chat:not(.tall) .ps-chat-list.room { height: max(220px, calc(100dvh - 404px)); }
+
+/* 쇼다운 채팅·관전 탭 — 촘촘하게 */
+.ps-row.slim { margin: 2px 3px; } .ps-row.slim .ps-row-main { flex-direction: row; align-items: center; gap: 8px; padding: 5px 8px; }
+.ps-row.slim .ps-row-main b { flex: none; max-width: 70%; font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ps-row.slim .ps-row-main small { flex: 1; min-width: 0; font-size: 11.5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ps-row.slim .ps-tag { flex: none; margin-left: auto; } .ps-tag.r { background: #34507c; }
+.ps-row.slim .ps-star { width: 34px; font-size: 16px; }
+.ps-pm-form { margin: 6px 3px 0 !important; } .ps-pm-form input { padding: 6px 8px; }
+.ps-chat .ps-search { padding: 6px 8px; }
+.ps-room-head { gap: 4px; margin: 2px 3px 4px; }
+.ps-room-head .ps-room-seg { flex: 1; min-width: 0; margin: 0; } .ps-room-seg button { position: relative; font-size: 12.5px; padding: 4px 2px; white-space: nowrap; }
+.ps-room-seg i { font-style: normal; font-size: 10px; line-height: 1; margin-left: 4px; padding: 2px 4px; color: #fff; background: #e04030; }
+.ps-room-head .ps-star { width: 32px; height: 32px; font-size: 16px; }
+.ps-chat-list.room { padding: 6px; gap: 2px; font-size: 13px; line-height: 1.45; }
+.ps-chat:not(.tall) .ps-chat-list.room { height: max(220px, calc(100dvh - 356px)); }
+.ps-watch-head { display: flex; align-items: center; gap: 6px; margin: 4px 3px; padding: 4px 6px 4px 8px; background: rgba(10, 15, 24, .72); border: 2px solid #2a3442; }
+.ps-watch-head .grow { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; } .ps-watch-head b { font-weight: normal; font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .ps-watch-head small { flex: none; color: #9fb0c8; font-size: 11.5px; }
+.ps-watch-head .btn { flex: none; display: flex; align-items: center; justify-content: center; padding: 6px 8px; }
