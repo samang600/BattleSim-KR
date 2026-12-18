@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'preact/hooks';
 import { toast } from './ui/core';
 import type { PSClient, PSFormat } from './ps-client';
 import { load, save } from './store';
-import { ChatLine, EmojiBar, RichBox } from './ps-battle-ui';
+import { ChatLine, EmojiBar, RichBox, nameColor } from './ps-battle-ui';
 
 /** 즐겨찾는 채팅 방 (저장 `ps-room-fav`) */
 interface FavRoom { id: string; title: string }
@@ -62,7 +62,7 @@ export function ChatTab({ client, tall }: { client: PSClient; /** 넓은 화면�
 			{panel === 'users' && !room.pm ? <div class="ps-chat-list room users">
 				{!users.length && <span class="sys">명단을 받지 못했어요 (큰 방은 서버가 명단을 보내지 않기도 해요)</span>}
 				{users.filter(u => !ul || u.toLowerCase().includes(ul)).slice(0, 300).map(u => { const rk = RANKS.includes(u[0]) ? u[0] : ''; const nm = rk || u[0] === ' ' ? u.slice(1) : u;
-					return <button class="ps-user" onClick={() => { client.openPM(nm); setPanel(''); }}>{rk && <i title={RANK_KO[rk]}>{rk}</i>}<b>{nm}</b>{rk && <small>{RANK_KO[rk]}</small>}</button>; })}
+					return <button class="ps-user" onClick={() => { client.openPM(nm); setPanel(''); }}>{rk && <i title={RANK_KO[rk]}>{rk}</i>}<b style={{ color: nameColor(nm) }}>{nm}</b>{rk && <small>{RANK_KO[rk]}</small>}</button>; })}
 				{users.length > 300 && !ul && <span class="sys">… 외 {users.length - 300}명 (이름으로 찾아 보세요)</span>}
 				<span class="sys">이름을 누르면 귓속말을 엽니다</span>
 			</div> : panel === 'notes' && !room.pm ? <div class="ps-chat-list room">

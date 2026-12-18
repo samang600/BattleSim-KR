@@ -79,6 +79,8 @@ const swapReq = (req: any) => req && JSON.parse(JSON.stringify(req).replace(/"p(
 const SKIP = new Set(['init', 'title', 'j', 'J', 'join', 'l', 'L', 'leave', 'n', 'N', 'c', 'c:', 'chat', 'raw', 'html', 'uhtml', 'uhtmlchange', 'inactive', 'inactiveoff', 't:', 'request', 'error',
 	'poke', 'clearpoke', 'teampreview', 'rated', 'deinit', 'noinit', 'bigerror', 'debug', 'unlink', 'hidelines', 'expire', 'askreg', 'tempnotify', 'tempnotifyoff', 'notify', 'sentchoice', 'popup', 'pm']);
 
+/** 이름 뒤의 상태 꼬리(`@!` 자리 비움 등)를 뗌 — 맨 앞 글자는 등급 기호(@ = 모더레이터)일 수 있어 건드리지 않음 */
+const cutStatus = (u: string) => u.slice(0, 1) + u.slice(1).replace(/@.*$/, '');
 export class PSClient {
 	ws: WebSocket | null = null;
 	name = '';
@@ -199,11 +201,11 @@ export class PSClient {
 			if (cmd === 'title') r.title = p[2] || id;
 			else if (cmd === 'users') {
 				const list = p.slice(2).join('|').split(','); r.users = parseInt(list[0], 10) || 0; r.who.clear();
-				for (const u of list.slice(1)) { const nm = u.replace(/@.*$/, ''); if (toID(nm)) r.who.set(toID(nm), nm); }
+				for (const u of list.slice(1)) { const nm = cutStatus(u); if (toID(nm)) r.who.set(toID(nm), nm); }
 			}
-			else if (cmd === 'j' || cmd === 'J' || cmd === 'join') { const nm = (p[2] || '').replace(/@.*$/, ''); if (toID(nm) && !r.who.has(toID(nm))) { r.who.set(toID(nm), nm); r.users++; } }
+			else if (cmd === 'j' || cmd === 'J' || cmd === 'join') { const nm = cutStatus(p[2] || ''); if (toID(nm) && !r.who.has(toID(nm))) { r.who.set(toID(nm), nm); r.users++; } }
 			else if (cmd === 'l' || cmd === 'L' || cmd === 'leave') { if (r.who.delete(toID(p[2] || ''))) r.users = Math.max(0, r.users - 1); }
-			else if (cmd === 'n' || cmd === 'N' || cmd === 'name') { const nm = (p[2] || '').replace(/@.*$/, ''); r.who.delete(toID(p[3] || '')); if (toID(nm)) r.who.set(toID(nm), nm); }
+			else if (cmd === 'n' || cmd === 'N' || cmd === 'name') { const nm = cutStatus(p[2] || ''); r.who.delete(toID(p[3] || '')); if (toID(nm)) r.who.set(toID(nm), nm); }
 			else if (cmd === 'raw' || cmd === 'html' || cmd === 'uhtml' || cmd === 'uhtmlchange') this.richLine(r, p.slice(cmd.startsWith('uhtml') ? 3 : 2).join('|'), cmd.startsWith('uhtml') ? p[2] : '', cmd === 'uhtmlchange', Date.now())
 			else if (cmd === 'c' || cmd === 'chat' || cmd === 'c:') {
 				const q = cmd === 'c:' ? p.slice(3) : p.slice(2), who = cleanName(q[0] || ''), raw = q.slice(1).join('|'), text = chatText(raw);

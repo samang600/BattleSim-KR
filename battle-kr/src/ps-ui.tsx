@@ -36,17 +36,23 @@ function loadFav(): string[] {
 	return fav;
 }
 
+/** 기억해 둔 비밀번호: 이 기기의 브라우저 저장소에만 둠. 앱 저장 칸(`pkbkr:`) 밖의 키라 백업 파일·클라우드 백업에는 들어가지 않음 */
+const PASS_KEY = 'pkbkr-ps-pass';
+const passGet = (): string => { try { return localStorage.getItem(PASS_KEY) || ''; } catch { return ''; } };
+const passSet = (v: string) => { try { if (v) localStorage.setItem(PASS_KEY, v); else localStorage.removeItem(PASS_KEY); } catch {} };
+
 function Login({ client, tick }: { client: PSClient; tick: number }) {
 	void tick;
 	const [name, setName] = useState<string>(load('ps-name', ''));
-	const [pass, setPass] = useState('');
+	const [keep, setKeep] = useState<boolean>(!!passGet());
+	const [pass, setPass] = useState(passGet());
 	const [busy, setBusy] = useState(false);
 	const st = client.state;
 	const login = async () => {
 		const n = name.trim();
 		if (!n) { toast('이름을 적어 주세요'); return; }
 		setBusy(true);
-		try { await client.login(n, pass); save('ps-name', n); setPass(''); }
+		try { await client.login(n, pass); save('ps-name', n); passSet(keep ? pass : ''); if (!keep) setPass(''); }
 		catch (e: any) { toast(String(e?.message || e)); }
 		setBusy(false);
 	};
@@ -55,8 +61,9 @@ function Login({ client, tick }: { client: PSClient; tick: number }) {
 		<form class="ps-box col" onSubmit={e => { e.preventDefault(); void login(); }}>
 			<label>쇼다운 이름 <input value={name} maxLength={18} onInput={e => setName((e.target as HTMLInputElement).value)} placeholder="이름" autocomplete="username" /></label>
 			<label>비밀번호 <input type="password" value={pass} onInput={e => setPass((e.target as HTMLInputElement).value)} placeholder="등록 안 한 이름이면 비워 둠" autocomplete="current-password" /></label>
+			<button type="button" class={'ps-keep' + (keep ? ' on' : '')} role="switch" aria-checked={keep} onClick={() => { const v = !keep; setKeep(v); if (!v) passSet(''); }}><i />비밀번호 기억하기</button>
 			<button class="btn primary ps-wide" type="submit" disabled={busy || st !== 'on'}>{busy ? '확인하는 중…' : st === 'on' ? '들어가기' : '서버에 연결하는 중…'}</button>
-			<small class="muted">비밀번호는 로그인 확인에만 쓰이고 앱·서버에 저장되지 않아요. 등록하지 않은 이름은 비밀번호 없이 쓸 수 있지만 레이팅이 남지 않을 수 있어요.</small>
+			<small class="muted">비밀번호는 로그인 확인에만 쓰이고 서버에 저장되지 않아요. 「기억하기」를 켜면 이 기기에만 저장되고(백업에는 들어가지 않음), 끄면 바로 지워져요. 함께 쓰는 기기에서는 켜지 마세요. 등록하지 않은 이름은 비밀번호 없이 쓸 수 있지만 레이팅이 남지 않을 수 있어요.</small>
 		</form>
 		<div class="ps-box col">
 			<span><b>계정이 없나요?</b></span>

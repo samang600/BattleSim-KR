@@ -32,10 +32,21 @@ export function RichBox({ html, cls = '' }: { html: string; cls?: string }) {
 	return <div class={'psh ' + cls} onClick={open} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 /** 채팅 한 줄 (시각 · 이름 · 글). 꾸민 글은 상자로 */
+/** 닉네임마다 정해진 색(이름으로 계산해 늘 같음). 어두운 바탕에서 읽히는 밝기만 씀 — 쇼다운 사이트의 색과는 다름 */
+const nameHue: { [id: string]: string } = {};
+export function nameColor(who: string): string {
+	const id = who.toLowerCase().replace(/[^a-z0-9\u3131-\uD79D]/g, '');
+	if (nameHue[id]) return nameHue[id];
+	let h = 2166136261; for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); }
+	h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; h >>>= 0;
+	// 색상은 전 범위, 파랑·보라 쪽은 어두워 보여 더 밝게
+	const hue = h % 360, dark = hue >= 200 && hue <= 300, lig = (dark ? 72 : 60) + ((h >>> 9) % 3) * 5, sat = 60 + ((h >>> 13) % 4) * 10;
+	return nameHue[id] = `hsl(${hue}, ${sat}%, ${lig}%)`;
+}
 export function ChatLine({ l }: { l: PSChatLine }) {
 	if (l.html) return <RichBox html={l.html} />;
 	if (l.ann) return <div class="psh psh-broadcast-blue"><b>{l.text}</b></div>;
-	return l.sys ? <span class="sys"><time>{hhmm(l.at)}</time>{l.text}</span> : <span><time>{hhmm(l.at)}</time><b class={l.mine ? 'me' : ''}>{l.who}:</b> {l.text}</span>;
+	return l.sys ? <span class="sys"><time>{hhmm(l.at)}</time>{l.text}</span> : <span><time>{hhmm(l.at)}</time><b class={l.mine ? 'me' : ''} style={l.mine ? undefined : { color: nameColor(l.who.replace(/^[^A-Za-z0-9\u3131-\uD79D]/, '')) }}>{l.who}:</b> {l.text}</span>;
 }
 /** 배틀 채팅. dock = 넓은 화면의 배틀 기록 아래에 늘 펴 둔 칸 */
 export function PSChat({ b, dock }: { b: PSBattle; dock?: boolean }) {
