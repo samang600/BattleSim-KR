@@ -6,6 +6,9 @@ declare const __APP_VERSION__: string;
 export const APP_VERSION: string = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0';
 
 export const CHANGELOG: Change[] = [
+	{ ver: '2.98.1', date: '2026-12-18', title: '쇼다운 모드: 팀 고르기에서 바로 팀 만들기', items: [
+		['up', '쇼다운 모드의 팀 고르기 화면에서 새 팀을 만들거나 팀을 바로 편집할 수 있어요.'],
+	] },
 	{ ver: '2.98.0', date: '2026-12-18', title: '쇼다운 모드 (시험판)', items: [
 		['new', '타이틀에 「쇼다운 모드」가 생겼어요. Pokémon Showdown 서버에 로그인해 전 세계 유저와 대전·채팅·관전하고, 여러 배틀을 동시에 진행할 수 있어요. 프로필(레이팅·트레이너 그림)과 가이드(티어·형식별 규칙)도 있어요.'],
 		['new', '커스텀 도구: 치트 팀에서 기존 도구를 최대 3개까지 합쳐 새 도구를 만들 수 있어요 (커스텀 › 도구).'],

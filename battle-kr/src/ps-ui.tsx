@@ -1,4 +1,6 @@
 /** 쇼다운 모드(개발자 빌드에서 시험 중): 타이틀에서 들어가는 독립 모드 — 로그인 → 형식 고르기 → 상대 찾기 → 배틀(타이머·채팅은 ps-battle-ui.tsx) */
+import { TeamList, TeamEditor } from './ui/teambuilder';
+import { randomTeam } from './sets';
 import { h, Fragment } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
 import { ask, Screen, toast, Modal, MiniSprite, confirmBox } from './ui/core';
@@ -8,7 +10,7 @@ import { playerSprite, BgmRow } from './modes';
 import { useWide } from './ui/online-pick';
 import { Guide } from './ps-guide';
 import { Profile, myAvatar } from './ps-profile';
-import { load, save, loadTeams, type SavedTeam } from './store';
+import { load, save, loadTeams, upsertTeam, newId, type SavedTeam } from './store';
 import { speciesKo } from './data';
 import { ChatTab, WatchTab } from './ps-social';
 import { SPRITE_URL, trainerImgError } from './trainer-lines';
@@ -100,14 +102,27 @@ function FormatPicker({ client, cur, onPick, onBack }: { client: PSClient; cur: 
 
 const usable = () => loadTeams().filter(t => !teamBlock(t));
 function TeamPicker({ cur, title, onPick, onBack }: { cur: string; title: string; onPick: (t: SavedTeam) => void; onBack: () => void }) {
+	/** 딸린 화면: 팀 하나 편집 · 팀 편집 전체(불러오기·순서·삭제) */
+	const [edit, setEdit] = useState<SavedTeam | null>(null), [manage, setManage] = useState(false);
+	if (edit) return <TeamEditor team={edit} onBack={() => setEdit(null)} />;
+	if (manage) return <TeamList onBack={() => setManage(false)} onEdit={t => setEdit(t)} />;
 	const teams = loadTeams();
+	const create = (random: boolean) => {
+		const t: SavedTeam = { id: newId(), name: `팀 ${teams.length + 1}`, gen: 9 as any, sets: random ? randomTeam({ gen: 9 as any, size: 6, minBst: 470 }) : [], updated: Date.now() };
+		upsertTeam(t); setEdit(t);
+	};
 	return <Screen top title={title} onBack={onBack} cls="wide-scr ps-scr">
-		<p class="hint">팀이 형식의 규칙에 맞는지는 쇼다운 서버가 확인해요. 맞지 않으면 까닭을 알려 줍니다.</p>
-		{!teams.length && <p class="muted ps-empty">저장한 팀이 없어요. 아케이드 모드의 팀 만들기에서 먼저 팀을 만들어 주세요.</p>}
-		{teams.map(t => { const why = teamBlock(t); return <button class={'ps-team' + (t.id === cur ? ' on' : '') + (why ? ' off' : '')} onClick={() => why ? toast(why) : onPick(t)}>
+		<div class="ps-team-new">
+			<button class="btn primary" onClick={() => create(false)}>+ 새 팀</button>
+			<button class="btn" onClick={() => create(true)}>추천 팀</button>
+			<button class="btn" onClick={() => setManage(true)}>팀 관리</button>
+		</div>
+		<p class="hint">팀을 누르면 고르고, 「편집」으로 바로 고칠 수 있어요. 형식의 규칙에 맞는지는 쇼다운 서버가 확인해 까닭을 알려 줍니다.</p>
+		{!teams.length && <p class="muted ps-empty">저장한 팀이 없어요. 「+ 새 팀」으로 만들어 보세요.</p>}
+		{teams.map(t => { const why = teamBlock(t); return <div class="ps-team-row"><button class={'ps-team' + (t.id === cur ? ' on' : '') + (why ? ' off' : '')} onClick={() => why ? toast(why) : onPick(t)}>
 			<span class="ps-team-head"><b>{t.name}</b><small>{why || `${t.sets.length}마리`}</small></span>
 			<span class="preview-row">{t.sets.map(x => <MiniSprite species={x.species} gen={t.gen as any} size={40} shiny={x.shiny} />)}</span>
-		</button>; })}
+		</button><button class="btn small ps-team-edit" onClick={() => setEdit(t)}>편집</button></div>; })}
 	</Screen>;
 }
 
