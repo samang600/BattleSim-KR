@@ -126,13 +126,13 @@ export function battle(setup: BattleSetup): Promise<BattleResult> {
 	// 상대(AI)의 포켓몬도 원작처럼 1/4096 확률로 색이 다른 포켓몬 (온라인 상대·리플레이는 그대로)
 	if (!(setup as any).online && !(setup as any).replay) for (const st of (setup.p2?.team || []) as PSet[]) if (!st.shiny && Math.random() < 1 / 4096) st.shiny = true;
 	// 초전설·환상 마릿수 제한(1마리까지·2마리까지): 상대(AI) 팀이 넘으면 넘친 자리를 다른 포켓몬으로 (네임드·랭커 팀 포함, 치트 허용·온라인·리플레이는 그대로)
-	if (!(setup as any).online && !(setup as any).replay && !(setup as any).cheat && setup.p2?.team) {
+	if (!(setup as any).online && !(setup as any).replay && !(setup as any).cheat && !setup.puzzle && setup.p2?.team) {
 		const rule = ruleById((setup as any).ruleId || loadSettings().battleRule), p2: any = setup.p2;
 		if (p2.preview?.length) { const sw = capLegends(p2.preview, rule); for (const [a, b] of sw) { const k = p2.team.indexOf(a); if (k >= 0) p2.team[k] = b; } }
 		capLegends(p2.team, rule);
 	}
 	// 상대(AI) 팀은 같은 도구를 두 마리가 지니지 않음 (네임드·타워 세트 포함. 치트 허용·온라인·리플레이는 그대로)
-	if (!(setup as any).online && !(setup as any).replay && !(setup as any).cheat && setup.p2?.team) {
+	if (!(setup as any).online && !(setup as any).replay && !(setup as any).cheat && !setup.puzzle && setup.p2?.team) {
 		const p2: any = setup.p2, all: PSet[] = p2.preview?.length ? [...p2.team, ...p2.preview.filter((s: PSet) => !p2.team.includes(s))] : p2.team;
 		dedupeItems(all, (setup as any).ruleId);
 	}

@@ -1,4 +1,5 @@
 import './ps/registry';
+import { runPuzzles, puzzleBadge, PUZZLE_ON } from './puzzle';
 import { recTag, oldRecTag, ruleById as ruleByIdR } from './rules';
 import { h, render, type VNode } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -55,6 +56,7 @@ const MODES = [
 	{ id: 'free', name: '프리 배틀', sub: '싱글 · 더블 바로 대전', run: () => runFree(), color: '#56708e', mon: 'lucario' },
 	{ id: 'ctrainer', name: '커스텀', sub: '', run: runCustomHub, color: '#7a5ab8', mon: 'smeargle' },
 	{ id: 'daily', name: '오늘의 도전', sub: '', run: runDaily, color: '#d8a018', mon: 'pikachu' },
+	{ id: 'puzzle', name: '배틀 퍼즐', sub: '운 없는 배틀 · 정해진 턴 안에 이기는 수 찾기', run: runPuzzles, color: '#7a58c8', mon: 'alakazam' },
 	{ id: 'online', name: '온라인 대전', sub: '로비 · 친구 · 랜덤', run: runOnline, color: '#2a8fb0', mon: 'rotom' },
 ];
 // 챔피언스 모드·모드 고르기·새 메뉴(아케이드)는 v2.84 부터 정식. 시나리오 모드(관동 편, 제작 중)는 v2.85~v2.97 에 공개했다가 v2.98 부터 타이틀에서 숨김(개발자 빌드에서만, 저장은 그대로)
@@ -121,6 +123,7 @@ function Home({ go }: { go: (v: string) => void }) {
 		pwt: cupWins ? `우승 ${cupWins}회` : `${CUPS.length}개 대회`, named: `${namedWins}/${NAMED.length}`, free: '',
 		boss: conq || Object.values(st.boss).some(Boolean) ? `클리어 ${conq}지방` : '',
 		rank: `시즌 ${season.no} · ${rp ? rankLabel(rp) : '참가 전'}`,
+		puzzle: puzzleBadge(),
 		daily: `${daily.theme}${today !== undefined ? ` · ${today}/7` : ''}`, online: roomCount === null ? '' : `열린 방 ${roomCount}개`,
 	};
 	const achDone = ACHIEVEMENTS.filter(a => (st.ach[a.id] || 0) > 0).length;
@@ -159,7 +162,7 @@ function Home({ go }: { go: (v: string) => void }) {
 				<span class="h2-team-text"><b>팀 편성</b><small>{teams.length ? `${lead.name} 외 ${teams.length - 1}팀 · 눌러서 편집` : '눌러서 첫 팀을 만들어 보세요'}</small></span><em>▶</em></button>
 			<div class="h2-body">
 				<section><h3>배틀 시설</h3>{['tower', 'factory', 'palace'].map(id => row(id, true))}</section>
-				<section><h3>특별 모드</h3><div class="h2-grid">{['ippitsu', 'boss', 'named', 'daily'].map(id => row(id))}</div></section>
+				<section><h3>특별 모드</h3><div class="h2-grid">{['ippitsu', 'boss', 'named', 'daily'].map(id => row(id))}</div>{PUZZLE_ON && row('puzzle')}</section>
 				<section><h3>대전</h3><div class="h2-grid">{['free', 'online', 'ctrainer'].map(id => row(id))}
 					<button class="h2-row shop" onClick={() => go('shop')}><span class="h2-ico"><Sprite species="gimmighoul" gen={9} size={48} anim={false} /></span>
 						<span class="h2-text"><b>BP 교환소</b></span><em>{wallet.bp} BP</em></button></div></section>

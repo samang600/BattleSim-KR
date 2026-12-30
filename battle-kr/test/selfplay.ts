@@ -138,3 +138,6 @@ import { speciesPool } from '../src/sets';
 
 import { RAW as __RAW } from '../src/data';
 (window as any).__tags = (sp: string) => { const s = (__RAW.species as any)[String(sp).toLowerCase().replace(/[^a-z0-9]/g, '')]; return (s?.tags || (s?.base ? (__RAW.species as any)[s.base]?.tags : []) || []) as string[]; };   // 시험용: 초전설·환상 표시
+import { solve as __pzSolve } from '../src/puzzle-solve';
+import { openPuzzle as __pzOpen, setOf as __pzSet, PUZZLES as __pzAll } from '../src/puzzle-data';
+(window as any).__pz = { solve: __pzSolve, open: __pzOpen, setOf: __pzSet, all: __pzAll };

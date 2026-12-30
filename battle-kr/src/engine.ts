@@ -4,6 +4,7 @@ import { Dex } from '../../sim/dex';
 import { FAKEMON_DEX, CUSTOM_ABILITIES, CUSTOM_MOVES, CMEGA_DEX, CMEGA_ITEMS, CUSTOM_ITEMS } from './ps/registry';
 import type { PokemonSet } from '../../sim/teams';
 import { chooseAI } from './ai';
+import { applyPuzzleRules, puzzleFoeChoice, type PuzzleCfg } from './puzzle-rules';
 import { loadSettings } from './store';
 import { toID, snowMove, hiddenPowerAllowed, formForItem, speciesData } from './data';
 import { ruleById, megaStoneAllowed, megaFormAllowed, type BattleRule, type GimmickKind } from './rules';
@@ -32,6 +33,8 @@ export interface SessionConfig {
 	p2Auto?: (battle: any, req: any) => string | null;
 	/** 온라인 대전: 양쪽 선택을 모두 밖(서버가 중계한 순서)에서 넣음 (applyInput). AI 는 돌지 않음 */
 	remote?: boolean;
+	/** 배틀 퍼즐: 운을 없앤 규칙·제한 턴·시작 상태 (puzzle-rules.ts) */
+	puzzle?: PuzzleCfg;
 	/** 시나리오: 내 팀의 시작 상태 (팀 순서대로). hp = 남은 체력 비율(0 = 기절), pp = 기술별 남은 PP. 없으면 가득 */
 	p1State?: ({ hp?: number; pp?: { [move: string]: number } } | undefined)[];
 }
@@ -112,6 +115,7 @@ export class Session {
 			seed: 'gen5,' + this.seed.map(n => n.toString(16).padStart(4, '0')).join(''),
 			send: (type: string, data: any) => this.receive(type, data),
 		} as any);
+		if (cfg.puzzle) applyPuzzleRules(this.battle, cfg.puzzle);
 	}
 
 	private receive(type: string, data: any) {
@@ -190,7 +194,7 @@ export class Session {
 			if (this.cfg.replayP2 && this.replayIdx < this.cfg.replayP2.length) choice = this.cfg.replayP2[this.replayIdx++];
 			else {
 				try {
-					choice = this.cfg.p2Auto?.(this.battle, req) || chooseAI(this.battle, req, 'p2', this.cfg.aiSkill);
+					choice = this.cfg.puzzle ? puzzleFoeChoice(this.battle, req) : this.cfg.p2Auto?.(this.battle, req) || chooseAI(this.battle, req, 'p2', this.cfg.aiSkill);
 				} catch (e) {
 					console.error('AI 오류', e);
 				}

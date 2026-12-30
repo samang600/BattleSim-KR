@@ -4458,3 +4458,28 @@ ul.ps-help li { padding-left: 10px; position: relative; } ul.ps-help li::before 
 .ps-team-row { display: flex; align-items: stretch; gap: 4px; margin: 3px; } .ps-team-row .ps-team { flex: 1; min-width: 0; width: auto; margin: 0; }
 .ps-team-row .ps-team .preview-row { display: flex; flex-wrap: wrap; }
 .ps-team-edit { flex: none; width: 52px; padding: 0; display: flex; align-items: center; justify-content: center; }
+
+/* 배틀 퍼즐 (puzzle.tsx) */
+.pz-sec { margin: 10px 3px 4px; font-size: 14px; font-weight: normal; color: #ffd84a; }
+.pz-row { display: flex; align-items: center; gap: 8px; width: calc(100% - 6px); margin: 4px 3px; padding: 6px 8px; box-sizing: border-box; font: inherit; color: #fff; text-align: left; cursor: pointer; background: #1c2a44; border: 2px solid #0a0f18; box-shadow: inset 0 2px 0 #34507c; }
+.pz-row:active { transform: translate(2px, 2px); } .pz-row.done { background: #1c3a34; box-shadow: inset 0 2px 0 #3a7060; }
+.pz-no { flex: none; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-size: 14px; line-height: 1; color: #1a1408; background: #f0b020; }
+.pz-row .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; } .pz-row b { font-weight: normal; font-size: 15px; } .pz-row small { font-size: 11.5px; color: #9fb0c8; }
+.pz-foes { display: flex; } .pz-row em { flex: none; font-style: normal; font-size: 11.5px; color: #ffd84a; }
+.pz-goal { display: flex; align-items: center; gap: 8px; margin: 4px 3px; } .pz-goal b { font-weight: normal; font-size: 16px; }
+.pz-lv { flex: none; padding: 4px 6px; font-size: 12px; line-height: 1; color: #fff; background: #3a8a5a; } .pz-lv.l2 { background: #b87818; } .pz-lv.l3 { background: #b83838; }
+.pz-board { display: flex; flex-direction: column; gap: 4px; margin: 0 3px; }
+.pz-board h4 { margin: 4px 0 0; font-weight: normal; font-size: 14px; color: #ffd84a; } .pz-board h4 small { margin-left: 4px; font-size: 11px; color: #9fb0c8; }
+.pz-mon { display: flex; align-items: center; gap: 8px; padding: 6px 8px; color: #fff; background: rgba(10, 15, 24, .8); border: 2px solid #2a3442; border-left: 4px solid #4a8ad8; } .pz-mon.foe { border-left-color: #d85048; }
+.pz-mon-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .pz-mon-info small { font-size: 11.5px; color: #b4c2d8; }
+.pz-mon-top { display: flex; align-items: center; gap: 4px; } .pz-mon-top b { font-weight: normal; font-size: 15px; }
+.pz-hp { display: flex; align-items: center; gap: 8px; } .pz-hp .hpbar { flex: 1; min-width: 0; } .pz-hp small { flex: none; }
+.pz-moves { display: flex; flex-wrap: wrap; gap: 2px 4px; } .pz-moves span { display: flex; align-items: center; gap: 4px; padding: 2px 6px; font-size: 12px; background: #22304a; } .pz-moves i { font-style: normal; color: #ffd84a; }
+.pz-tabs { margin: 6px 3px 4px; } .pz-tabs button { display: flex; align-items: center; justify-content: center; } .pz-tabs button:disabled { opacity: .5; }
+.pz-rules, .pz-note { margin: 0 3px 4px; padding: 8px; font-size: 13px; line-height: 1.5; color: #fff; background: rgba(10, 15, 24, .8); border: 2px solid #2a3442; }
+.pz-rules { list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 12px; } .pz-rules li { position: relative; padding-left: 10px; } .pz-rules li::before { content: ''; position: absolute; left: 0; top: 7px; width: 4px; height: 4px; background: #f0b020; }
+.pz-note.sol { padding-left: 28px; }
+.pz-go { display: flex; align-items: center; justify-content: center; width: calc(100% - 6px); margin: 6px 3px; }
+.pz-bar { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; padding: 2px 4px 2px 8px; font-size: 13px; color: #fff; background: #141c2e; border: 2px solid #f0b020; }
+.pz-bar b { flex: none; font-weight: normal; } .pz-bar b i { font-style: normal; font-size: 16px; color: #ffd84a; } .pz-bar span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #b4c2d8; } .pz-bar em { font-style: normal; color: #ff9a8a; }
+.pz-bar .btn { flex: none; display: flex; align-items: center; justify-content: center; padding: 4px 8px; min-width: 0; font-size: 12px; }

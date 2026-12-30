@@ -1,4 +1,5 @@
 /** 배틀 화면 */
+import type { PuzzleCfg } from '../puzzle-rules';
 import { h, Fragment } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Session } from '../engine';
@@ -50,6 +51,9 @@ export interface BattleSetup {
 	runAway?: boolean;
 	/** 치트 팀 허용: 능력 포인트 합계 제한 없음 */
 	cheat?: boolean;
+	/** 배틀 퍼즐: 운 없는 규칙·제한 턴·시작 상태 (puzzle-rules.ts). puzzleInfo = 배틀 중 「문제 보기」 창의 내용 */
+	puzzle?: PuzzleCfg;
+	puzzleInfo?: () => any;
 	/** 거꾸로 배틀 */
 	inverse?: boolean;
 	/** 난이도 (보상 BP: 쉬움은 절반) */
@@ -74,7 +78,7 @@ export interface BattleSetup {
 	/** 미리 만든 세션 (온라인 대전 리플레이: online.ts replaySession) — replay 와 함께 씀 */
 	session?: any;
 }
-export interface BattleResult { win: boolean; forfeit: boolean; turns: number; p1Left: number; p2Left: number; quit?: boolean }
+export interface BattleResult { win: boolean; forfeit: boolean; turns: number; p1Left: number; p2Left: number; quit?: boolean; /** 배틀 퍼즐: 처음부터 다시 */ retry?: boolean }
 
 interface Mon {
 	ident: string; nick: string; species: string; level: number; gender: string; shiny: boolean;
@@ -1271,10 +1275,16 @@ function typeTint(type: string) {
 		onEnd({ win: false, forfeit: false, turns: 0, p1Left: 0, p2Left: 0, quit: true });
 	}
 
+	/** 배틀 퍼즐: 처음부터 다시 */
+	function retryPuzzle() {
+		deadRef.current = true; skipRef.current?.(); cancelAnims();
+		onEnd({ win: false, forfeit: false, turns: 0, p1Left: 0, p2Left: 0, retry: true });
+	}
+
 	async function forfeit() {
-		if (!(await confirmBox(setup.runAway ? '도망' : '기권', setup.runAway ? '야생 포켓몬에게서 도망칠까요?' : '정말 기권할까요? 이 승부는 패배로 기록됩니다.', setup.runAway ? '도망친다' : '기권', '취소'))) return;
-		// 야생 포켓몬에게서 도망: 승패 문구 없이 바로 끝냄
-		if (setup.runAway) { const b = sessionRef.current!.battle; onEnd({ win: false, forfeit: true, turns: b.turn, p1Left: b.p1.pokemon.filter((p: any) => !p.fainted).length, p2Left: b.p2.pokemon.filter((p: any) => !p.fainted).length }); return; }
+		if (!(await confirmBox(setup.puzzle ? '그만 풀기' : setup.runAway ? '도망' : '기권', setup.puzzle ? '이 문제를 그만 풀까요?' : setup.runAway ? '야생 포켓몬에게서 도망칠까요?' : '정말 기권할까요? 이 승부는 패배로 기록됩니다.', setup.puzzle ? '그만 풀기' : setup.runAway ? '도망친다' : '기권', '취소'))) return;
+		// 야생 포켓몬에게서 도망·퍼즐 그만 풀기: 승패 문구 없이 바로 끝냄
+		if (setup.runAway || setup.puzzle) { const b = sessionRef.current!.battle; onEnd({ win: false, forfeit: true, turns: b.turn, p1Left: b.p1.pokemon.filter((p: any) => !p.fainted).length, p2Left: b.p2.pokemon.filter((p: any) => !p.fainted).length }); return; }
 		const lines = sessionRef.current!.forfeit();
 		if (setup.online) { setPhase('playing'); setMessage('기권했습니다…'); return; }   // 서버가 중계해 돌려주면 끝남
 		await play(lines);
@@ -1287,7 +1297,7 @@ function typeTint(type: string) {
 			...(setup.ruleId ? { ruleId: setup.ruleId } : {}), p2Auto: setup.p2Auto,
 			...(setup.replay ? { seed: setup.replay.seed, ruleId: setup.replay.ruleId, replayP2: setup.replay.p2 } : {}),
 			partnerFlags: setup.partner?.theirs, p1State: setup.story?.state,
-			cheat: !!setup.cheat,
+			cheat: !!setup.cheat, puzzle: setup.puzzle,
 			p1: { name: setup.p1.name, team: toSimTeam(setup.p1.team, !!setup.cheat) as any },
 			p2: { name: setup.p2.name, team: toSimTeam(setup.p2.team, !!setup.cheat) as any },
 		});
@@ -1318,6 +1328,7 @@ function typeTint(type: string) {
 			// 온라인 대전 복귀(앱을 다시 켬): 등장 연출 없이 지금 상황까지 바로 따라잡음
 			const back: string[] = setup.online?.backlog.splice(0) || [];
 			if (back.length) { fastApply([...lines, ...back]); showMsg('대전으로 돌아왔다!'); await wait(600); await play([]); return; }
+			if (setup.puzzle && !setup.replay) { await wait(200); await play(lines); return; }   // 퍼즐: 다시 풀기가 빠르게 바로 시작
 			// 트레이너 등장 (양쪽 트레이너가 발판에 나타난 뒤 포켓몬을 내보냄)
 			setTrainerVis({ own: true, foe: true });
 			const who = `${setup.p2.title ? setup.p2.title + ' ' : ''}${setup.p2.name}`;
@@ -1341,6 +1352,7 @@ function typeTint(type: string) {
 	const req = sessionRef.current?.p1Request;
 
 	const [replaySaved, setReplaySaved] = useState(false);
+	const [puzzleOpen, setPuzzleOpen] = useState(false);
 	// 온라인 대전의 한마디 (정해진 문구만): 말풍선 · 고르는 창
 	const [emote, setEmote] = useState<{ p1?: { id: number; key: number }; p2?: { id: number; key: number } }>({});
 	const [emoteOpen, setEmoteOpen] = useState(false);
@@ -1348,7 +1360,7 @@ function typeTint(type: string) {
 	/** 지금 배틀을 리플레이로 저장 (시드 + 양쪽 선택) */
 	function saveThisReplay() {
 		const s = sessionRef.current!;
-		const { replay: _r, online: rs, session: _s, ...rest } = setup;
+		const { replay: _r, online: rs, session: _s, puzzleInfo: _p, ...rest } = setup;
 		const win = s.winner === setup.p1.name;
 		saveReplay({ id: newId(), date: Date.now(), label: (setup.label || `${setup.p2.title ? setup.p2.title + ' ' : ''}${setup.p2.name}`) + (rs ? ` · ${setup.p2.name}` : ''), win, turns: s.battle.turn,
 			setup: rest, seed: s.seed, ruleId: s.rule.id, p1: rs ? [] : s.record.p1.slice(), p2: rs ? [] : s.record.p2.slice(),
@@ -1406,7 +1418,7 @@ function typeTint(type: string) {
 			let am: any = c.dex.getActiveMove(moveId);
 			if (cu.volatiles['dynamax']) am = c.actions.getActiveMaxMove(am, cu);
 			else if (gimmick === 'zmove' && activeReq?.canZMove?.[moveIdx]) am = c.actions.getActiveZMove(am, cu) || am;
-			am.willCrit = false;
+			if (!setup.puzzle || am.willCrit !== true) am.willCrit = false; if (setup.puzzle) am.hit = 1;
 			c.activeMove = am; c.activePokemon = cu; c.activeTarget = ct;
 			c.singleEvent('ModifyType', am, null, cu, ct, am, am);
 			c.singleEvent('ModifyMove', am, null, cu, ct, am, am);
@@ -1421,6 +1433,15 @@ function typeTint(type: string) {
 			let min = Math.floor(max * 0.85);
 			const mh = am.multihit; if (mh) { const [a, z] = Array.isArray(mh) ? mh : [mh, mh]; min *= a; max *= z; }
 			const hp = ct.hp, mhp = ct.maxhp || 1;
+			if (setup.puzzle) {   // 퍼즐: 난수가 없으므로 정확한 값과 남는 체력을 보여 줌
+				const breaks = cu.hasAbility?.(['moldbreaker', 'teravolt', 'turboblaze']);
+				// 여러 번 때리는 기술: 최소 횟수만큼 한 대씩 다시 계산 (트리플악셀처럼 갈수록 세지는 것 포함)
+				const hits = Array.isArray(am.multihit) ? am.multihit[0] : am.multihit || 1;
+				if (hits > 1) { max = 0; for (let i = 1; i <= hits; i++) { am.hit = i; const d = c.actions.getDamage(cu, ct, am, true); max += typeof d === 'number' ? d : 0; } }
+				const holds = hits === 1 && hp === mhp && max >= hp && (ct.hasItem('focussash') || (ct.hasAbility('sturdy') && !breaks));
+				out = ct.hasAbility('disguise') && ct.species.id === 'mimikyu' && !breaks ? '탈이 막음' : holds ? '1 남음' : max >= hp ? 'KO 확정' : `${max} (남음 ${hp - max})`;
+				cache.res.set(k2, out); return out;
+			}
 			const p0 = Math.max(1, Math.floor(min / mhp * 100)), p1 = Math.max(1, Math.floor(max / mhp * 100));
 			out = min >= hp ? 'KO 확정' : max >= hp ? `${p0}%~KO` : p0 === p1 ? `약 ${p0}%` : `${p0}~${p1}%`;
 		} catch (e) { out = null; }
@@ -1429,7 +1450,7 @@ function typeTint(type: string) {
 	};
 	/** 예상 데미지 비율 문자열 (설정 켜짐 때) */
 	const dmgPreview = (m: any, targetSide: 'p1' | 'p2' = 'p2', slot?: number): string => {
-		if (!settings.damagePreview || psRemote) return '';
+		if ((!settings.damagePreview && !setup.puzzle) || psRemote) return '';
 		const b = sessionRef.current?.battle; if (!b) return '';
 		const user = b.p1.active[slotIdx]; if (!user) return '';
 		const targets = slot !== undefined ? [b[targetSide].active[slot]] : b.p2.active.filter((x: any) => x && !x.fainted);
@@ -1601,7 +1622,7 @@ function typeTint(type: string) {
 					const { md, type, name, eff } = moveInfo(m, i);
 					const disabled = m.disabled || (m.pp === 0 && m.id !== 'struggle') || (gimmick === 'zmove' && !activeReq.canZMove?.[i]);
 					const low = m.maxpp && m.pp <= Math.max(1, Math.floor(m.maxpp / 4));
-					const dp = settings.damagePreview && !setup.doubles ? dmgPreview(m) : '';
+					const dp = (settings.damagePreview || setup.puzzle) && !setup.doubles ? dmgPreview(m) : '';
 					return <button key={i} class={'mvb' + (disabled ? ' off' : '')} disabled={disabled && !m.maxpp}
 						style={{ '--tc': TYPE_COLOR[type] } as any}
 						onPointerDown={() => { pressRef.current.long = false; clearTimeout(pressRef.current.t); pressRef.current.t = setTimeout(() => { pressRef.current.long = true; setInfoMove(i); }, 450); }}
@@ -1761,6 +1782,15 @@ function typeTint(type: string) {
 		</div>;
 	};
 
+	/** 배틀 퍼즐: 남은 턴 · 상대가 이번에 쓸 기술 · 문제 보기 · 다시 */
+	const puzzleBar = () => {
+		if (!setup.puzzle || setup.replay) return null;
+		const s = sessionRef.current!, b = s.battle, mv = +(/^move (\d)/.exec(s.record.p2[s.record.p2.length - 1] || '')?.[1] || 0);
+		const next = !req?.forceSwitch && mv ? s.p2Request?.active?.[0]?.moves[mv - 1] : null;
+		return <div class="pz-bar"><b>남은 턴 <i>{Math.max(0, setup.puzzle.limit - b.turn + 1)}</i></b>
+			<span>{next ? <>상대 예고 <em>{moveKo(next.move)}</em></> : '다음 포켓몬을 고르세요'}</span>
+			<button class="btn small" onClick={() => setPuzzleOpen(true)}>문제</button><button class="btn small" onClick={retryPuzzle}>다시</button></div>;
+	};
 	const controls = () => {
 		if (phase === 'ended') {
 			return <div class="controls end">
@@ -1801,6 +1831,7 @@ function typeTint(type: string) {
 		}
 		const title = req.forceSwitch ? '교체할 포켓몬을 고르세요' : menu === 'target' ? '누구에게 쓸까요?' : curMon ? `${curMon.nick}${setup.doubles ? ` (${slotIdx + 1}번째)` : ''}` : '';
 		return <div class="controls">
+			{puzzleBar()}
 			<div class="ctl-head">
 				<span class="ctl-title">{title}</span>
 				{!wide && <button class="btn small ctl-foe" onClick={() => setFoeOpen(true)}>상대</button>}
@@ -2102,6 +2133,7 @@ function typeTint(type: string) {
 		{emoteOpen && setup.online && <div class="emote-pick" onClick={e => e.stopPropagation()}>
 			{EMOTES.map((t, i) => <button class="btn small" disabled={Date.now() - emoteAt.current < 2000} onClick={() => { emoteAt.current = Date.now(); setup.online!.sendEmote(i); setEmoteOpen(false); }}>{t}</button>)}
 		</div>}
+		{puzzleOpen && setup.puzzleInfo && <Modal title="문제" onClose={() => setPuzzleOpen(false)}>{setup.puzzleInfo()}</Modal>}
 		{menuOpen && <Modal title={{ menu: '메뉴', sound: '소리 설정', play: '진행 설정' }[menuTab]} onClose={() => setMenuOpen(false)}>
 			{menuTab === 'menu' && <div class="battle-menu">
 				<button class="btn big" onClick={() => setMenuOpen(false)}>배틀로 돌아가기</button>
