@@ -2,7 +2,7 @@
 import { spToEv, toSimTeam, type PSet } from './sets';
 import { Session } from './engine';
 import type { PuzzleCfg } from './puzzle-rules';
-export interface Puzzle { id: string; name: string; /** 1~3 */ lv: number; rule: string; cfg: PuzzleCfg; mine: PSet[]; foes: PSet[]; hint: string; /** 정답 하나 (엔진 선택 줄) */ sol: string[] }
+export interface Puzzle { id: string; name: string; /** 1~3 */ lv: number; /** 분류: 없으면 기본(테라스탈만) · gim = 네 기믹 중 하나 · mega = 메가진화할 포켓몬 고르기 */ cat?: 'gim' | 'mega'; rule: string; cfg: PuzzleCfg; mine: PSet[]; foes: PSet[]; hint: string; /** 정답 하나 (엔진 선택 줄) */ sol: string[] }
 /** 세트 한 줄: '종/도구/특성/성격/능력 포인트(순서 hp.atk.def.spa.spd.spe)/테라/기술,기술…' */
 export function setOf(line: string): PSet {
 	const [species, item, ability, nature, sp, tera, moves] = line.split('/');
@@ -10,12 +10,12 @@ export function setOf(line: string): PSet {
 	return { name: '', species, item, ability, nature, moves: moves.split(','), level: 50, teraType: tera || undefined,
 		evs: Object.fromEntries(k.map((x, i) => [x, spToEv(n[i] || 0)])) as any, ivs: Object.fromEntries(k.map(x => [x, 31])) as any };
 }
-const SV = 't_one.sv.yes.yes';
+const SV = 't_one.sv.yes.yes', GI = 'mzdt_one.natdex.yes.yes.yes', ME = 'm_one.natdex.yes.yes.yes';
 /** 문제: 무작위로 만든 판 가운데 풀이기(puzzle-solve.ts)가 「첫 수가 하나뿐이고, 가장 센 기술만 누르면 지는」 것만 고름.
  *  고치면 test/selfplay.html 의 __pz.solve 로 다시 확인할 것 */
 export const PUZZLES: Puzzle[] = [
 	{ id: 'p01', name: '북 치는 밤', lv: 1, rule: SV, cfg: { limit: 3, p1: [{}, { hp: 50 }, {}], p2: [{ hp: 80 }, { hp: 70 }] }, sol: ['move 3', 'move 1 terastallize', 'move 1'], hint: '상대가 첫 턴에 쓰는 기술이 통하지 않는 순간이 있어요. 그 한 턴을 준비에 쓰세요.',
-		mine: ['azumarill/sitrusberry/hugepower/adamant/32.32.0.0.0.0/Water/aquajet,playrough,bellydrum,superpower', 'lopunny/silkscarf/limber/jolly/0.32.0.0.0.32/Fighting/fakeout,closecombat,uturn,healingwish', 'mimikyu/lifeorb/disguise/adamant/0.32.0.0.0.32/Ghost/shadowsneak,playrough,swordsdance,shadowclaw'].map(setOf),
+		mine: ['azumarill/sitrusberry/hugepower/adamant/32.32.0.0.0.0/Water/aquajet,playrough,bellydrum,superpower', 'pawmot/leftovers/ironfist/jolly/0.32.0.0.0.32/Fighting/closecombat,voltswitch,encore,thunderpunch', 'mimikyu/lifeorb/disguise/adamant/0.32.0.0.0.32/Ghost/shadowsneak,playrough,swordsdance,shadowclaw'].map(setOf),
 		foes: ['dragapult/lifeorb/infiltrator/timid/0.0.0.32.0.32//dracometeor,shadowball,flamethrower', 'amoonguss/leftovers/regenerator/calm/32.0.0.0.32.0//spore,gigadrain,sludgebomb'].map(setOf) },
 	{ id: 'p02', name: '헛손질', lv: 1, rule: SV, cfg: { limit: 3, p1: [{}, { hp: 15 }, {}], p2: [{ hp: 80 }, { hp: 60 }] }, sol: ['move 3', 'move 2', 'move 4 terastallize'], hint: '선공기 「기습」은 상대가 공격해 올 때만 성공합니다. 공격하지 않으면?',
 		mine: ['mimikyu/lifeorb/disguise/adamant/0.32.0.0.0.32/Ghost/shadowsneak,playrough,swordsdance,shadowclaw', 'weavile/focussash/pressure/jolly/0.32.0.0.0.32/Ice/tripleaxel,knockoff,iceshard,swordsdance', 'toxapex/blacksludge/regenerator/bold/32.0.32.0.0.0/Fairy/toxic,haze,recover,surf'].map(setOf),
@@ -37,7 +37,7 @@ export const PUZZLES: Puzzle[] = [
 		foes: ['clefable/leftovers/unaware/bold/32.0.32.0.0.0//calmmind,moonblast', 'gengar/lifeorb/cursedbody/timid/0.0.0.32.0.32//shadowball,sludgebomb'].map(setOf) },
 	{ id: 'p08', name: '먼저 쓰러진 꽃', lv: 2, rule: SV, cfg: { limit: 3, p1: [{ hp: 30 }, {}], p2: [{}, { hp: 50 }] }, sol: ['move 1', 'move 2', 'switch 2', 'move 1'], hint: '에스퍼 기술이 통하지 않는 포켓몬이 마지막에 서 있어야 해요. 그 턴을 어떻게 벌까요?',
 		mine: ['venusaur/lifeorb/chlorophyll/modest/0.0.0.32.0.32/Fire/gigadrain,sludgebomb,weatherball,sleeppowder', 'umbreon/leftovers/synchronize/calm/32.0.0.0.32.0/Poison/foulplay,wish,yawn,protect'].map(setOf),
-		foes: ['gyarados/leftovers/moxie/jolly/0.32.0.0.0.32//dragondance,waterfall,earthquake', 'alakazam/focussash/magicguard/timid/0.0.0.32.0.32//psychic,dazzlinggleam'].map(setOf) },
+		foes: ['gyarados/leftovers/moxie/jolly/0.32.0.0.0.32//dragondance,waterfall,earthquake', 'espathra/focussash/speedboost/timid/0.0.0.32.0.32//psychic,dazzlinggleam'].map(setOf) },
 	{ id: 'p09', name: '문 뒤의 강철', lv: 3, rule: SV, cfg: { limit: 3, p1: [{}, {}, { hp: 15 }], p2: [{}, { hp: 90 }] }, sol: ['move 3', 'move 2 terastallize', 'move 1'], hint: '테라스탈은 공격뿐 아니라 버티는 데에도 씁니다. 약점 타입을 바꿔 보세요.',
 		mine: ['gholdengo/leftovers/goodasgold/modest/32.0.0.32.0.0/Fairy/makeitrain,shadowball,nastyplot,thunderwave', 'gengar/focussash/cursedbody/timid/0.0.0.32.0.32/Ghost/shadowball,sludgebomb,destinybond,hypnosis', 'mimikyu/lifeorb/disguise/adamant/0.32.0.0.0.32/Ghost/shadowsneak,playrough,swordsdance,shadowclaw'].map(setOf),
 		foes: ['heatran/leftovers/flashfire/modest/0.0.0.32.0.32//protect,lavaplume,earthpower', 'amoonguss/leftovers/regenerator/calm/32.0.0.0.32.0//spore,gigadrain,sludgebomb'].map(setOf) },
@@ -50,6 +50,67 @@ export const PUZZLES: Puzzle[] = [
 	{ id: 'p12', name: '되돌려 준 힘', lv: 3, rule: SV, cfg: { limit: 4, p1: [{ hp: 15 }, { hp: 15 }], p2: [{ hp: 70 }, { hp: 80 }, { hp: 70 }] }, sol: ['move 1', 'switch 2', 'move 1 terastallize', 'move 1'], hint: '상대의 공격이 올라간 만큼 돌려줄 수 있는 기술이 있어요. 반동으로 쓰러지는 순간까지 계산하세요.',
 		mine: ['umbreon/leftovers/synchronize/calm/32.0.0.0.32.0/Poison/foulplay,wish,yawn,protect', 'kingdra/lifeorb/swiftswim/modest/0.0.0.32.0.32/Water/muddywater,dracometeor,hurricane,focusenergy'].map(setOf),
 		foes: ['gyarados/leftovers/moxie/jolly/0.32.0.0.0.32//dragondance,waterfall,earthquake', 'skarmory/leftovers/sturdy/impish/32.0.32.0.0.0//irondefense,bodypress,roost', 'scizor/leftovers/technician/adamant/32.32.0.0.0.0//swordsdance,bulletpunch'].map(setOf) },
+	// 기믹 고르기·메가진화 고르기: 이기는 길이 모두 같은 포켓몬의 같은 기믹을 씀
+	{ id: 'g01', name: '하늘에서 한 번에', lv: 1, cat: 'gim', rule: GI, cfg: { limit: 2, p1: [{}, {}], p2: [{}, { hp: 60 }] }, sol: ['move 3', 'move 2 zmove'], hint: '첫 상대는 4배로 아픈 약점이 있어요. 두 번째 상대는 보통 공격 한 번으로 모자라니, 가장 크게 불어나는 한 방이 필요해요.',
+		mine: ['landorustherian/flyiniumz/intimidate/jolly/0.32.0.0.0.32/Flying/earthquake,fly,stoneedge,swordsdance', 'umbreon/leftovers/synchronize/calm/32.0.0.0.32.0/Poison/foulplay,moonlight,yawn,protect'].map(setOf),
+		foes: ['volcarona/leftovers/flamebody/timid/0.0.0.32.0.32//quiverdance,fierydance,bugbuzz', 'snorlax/leftovers/thickfat/careful/32.0.0.0.32.0//curse,bodyslam,rest'].map(setOf) },
+	{ id: 'g02', name: '두 배의 몸집', lv: 1, cat: 'gim', rule: GI, cfg: { limit: 3, p1: [{}, {}], p2: [{ hp: 70 }, { hp: 90 }] }, sol: ['switch 2', 'move 1 dynamax', 'move 1'], hint: '상대 둘의 공격을 모두 맞고도 서 있어야 해요. 체력을 두 배로 늘려 주는 기믹이 있어요.',
+		mine: ['grimmsnarl/lightclay/prankster/adamant/32.32.0.0.0.0/Dark/spiritbreak,suckerpunch,thunderwave,taunt', 'milotic/leftovers/marvelscale/bold/32.0.0.32.0.0/Steel/scald,icebeam,recover,dragontail'].map(setOf),
+		foes: ['landorustherian/leftovers/intimidate/impish/32.0.32.0.0.0//earthquake,stoneedge', 'kingambit/blackglasses/defiant/adamant/32.32.0.0.0.0//suckerpunch,ironhead'].map(setOf) },
+	{ id: 'g03', name: '닫힌 문과 햇살', lv: 1, cat: 'gim', rule: GI, cfg: { limit: 3, p1: [{ hp: 75 }, { hp: 75 }], p2: [{}, {}] }, sol: ['switch 2', 'move 4 mega', 'move 1'], hint: '첫 턴에 상대는 몸을 지켜요. 그 틈에 누구를 데려올까요? 날씨가 바뀌면 불꽃이 강해집니다.',
+		mine: ['scizor/scizorite/technician/adamant/32.32.0.0.0.0/Bug/bulletpunch,uturn,superpower,swordsdance', 'charizard/charizarditey/blaze/timid/0.0.0.32.0.32/Fire/flamethrower,airslash,solarbeam,focusblast'].map(setOf),
+		foes: ['heatran/leftovers/flashfire/modest/0.0.0.32.0.32//protect,lavaplume,earthpower', 'corviknight/leftovers/mirrorarmor/impish/32.0.32.0.0.0//bravebird,roost'].map(setOf) },
+	{ id: 'g04', name: '나비와 포자', lv: 2, cat: 'gim', rule: GI, cfg: { limit: 3, p1: [{ hp: 50 }, {}], p2: [{ hp: 70 }, { hp: 70 }] }, sol: ['move 4 terastallize', 'move 2', 'move 1'], hint: '버섯포자가 통하지 않는 타입이 있어요. 그 타입이 되면 한 턴을 공짜로 벌 수 있어요.',
+		mine: ['volcarona/buginiumz/flamebody/timid/0.0.0.32.0.32/Grass/bugbuzz,fierydance,gigadrain,quiverdance', 'togekiss/leftovers/serenegrace/modest/32.0.0.32.0.0/Fire/airslash,dazzlinggleam,aurasphere,nastyplot'].map(setOf),
+		foes: ['amoonguss/leftovers/regenerator/calm/32.0.0.0.32.0//spore,gigadrain,sludgebomb', 'garchomp/lifeorb/roughskin/jolly/0.32.0.0.0.32//swordsdance,earthquake,dragonclaw'].map(setOf) },
+	{ id: 'g05', name: '탈을 벗기지 않고', lv: 2, cat: 'gim', rule: GI, cfg: { limit: 3, p1: [{ hp: 75 }, { hp: 75 }], p2: [{}, {}] }, sol: ['move 2 mega', 'move 3', 'move 1'], hint: '탈을 쓴 상대는 직접 때리면 한 번 막혀요. 상대가 나를 쓰러뜨리게 두는 방법은 어떨까요?',
+		mine: ['gengar/gengarite/cursedbody/timid/0.0.0.32.0.32/Ghost/shadowball,sludgebomb,destinybond,focusblast', 'alakazam/alakazite/synchronize/timid/0.0.0.32.0.32/Psychic/psychic,shadowball,focusblast,encore'].map(setOf),
+		foes: ['clefable/leftovers/unaware/bold/32.0.32.0.0.0//calmmind,moonblast', 'mimikyu/lifeorb/disguise/jolly/0.32.0.0.0.32//swordsdance,shadowsneak,playrough'].map(setOf) },
+	{ id: 'g06', name: '치고 빠지기', lv: 2, cat: 'gim', rule: GI, cfg: { limit: 3, p1: [{}, {}], p2: [{}, { hp: 60 }] }, sol: ['switch 2', 'move 3', 'switch 2', 'move 1 zmove'], hint: '마지막 한 방을 쓸 포켓몬은 다치지 않게 아껴 두세요. 쓰러뜨리면서 교체할 수 있는 기술이 있어요.',
+		mine: ['snorlax/normaliumz/thickfat/adamant/32.32.0.0.0.0/Ghost/bodyslam,earthquake,crunch,curse', 'magnezone/electriumz/sturdy/modest/0.0.0.32.0.32/Fire/thunderbolt,flashcannon,voltswitch,thunderwave'].map(setOf),
+		foes: ['gyarados/leftovers/intimidate/jolly/0.32.0.0.0.32//dragondance,waterfall,earthquake', 'amoonguss/leftovers/regenerator/calm/32.0.0.0.32.0//spore,gigadrain,sludgebomb'].map(setOf) },
+	{ id: 'g07', name: '스스로 닳는 상대', lv: 2, cat: 'gim', rule: GI, cfg: { limit: 3, p1: [{ hp: 75 }, { hp: 50 }], p2: [{}, {}] }, sol: ['move 1 dynamax', 'switch 2', 'move 1'], hint: '첫 상대는 공격할 때마다 생명의구슬에 체력을 잃어요. 마지막 조금은 상대가 스스로 깎게 두세요.',
+		mine: ['umbreon/leftovers/synchronize/calm/32.0.0.0.32.0/Poison/foulplay,moonlight,yawn,protect', 'excadrill/lifeorb/moldbreaker/adamant/0.32.0.0.0.32/Ground/earthquake,ironhead,rockslide,swordsdance'].map(setOf),
+		foes: ['dragapult/lifeorb/infiltrator/timid/0.0.0.32.0.32//dracometeor,shadowball,flamethrower', 'volcarona/leftovers/flamebody/timid/0.0.0.32.0.32//quiverdance,fierydance,bugbuzz'].map(setOf) },
+	{ id: 'g08', name: '기습의 다른 얼굴', lv: 3, cat: 'gim', rule: GI, cfg: { limit: 3, p1: [{ hp: 30 }, {}], p2: [{ hp: 51 }, { hp: 82 }] }, sol: ['move 4', 'move 1', 'move 1 zmove'], hint: '변화 기술을 쓰는 상대에게 「기습」은 실패해요. 하지만 Z기술이 되면 그 조건이 사라집니다.',
+		mine: ['bisharp/darkiniumz/defiant/adamant/32.32.0.0.0.0/Dark/suckerpunch,ironhead,brickbreak,swordsdance', 'venusaur/venusaurite/overgrow/modest/32.0.0.32.0.0/Grass/gigadrain,sludgebomb,earthpower,synthesis'].map(setOf),
+		foes: ['gyarados/leftovers/intimidate/jolly/0.32.0.0.0.32//dragondance,waterfall,earthquake', 'skarmory/leftovers/sturdy/impish/32.0.32.0.0.0//irondefense,bodypress,roost'].map(setOf) },
+	{ id: 'g09', name: '저주의 두 얼굴', lv: 3, cat: 'gim', rule: GI, cfg: { limit: 3, p1: [{ hp: 75 }, { hp: 30 }], p2: [{ hp: 34 }, { hp: 15 }] }, sol: ['move 4 terastallize', 'move 2', 'switch 2', 'move 1'], hint: '「저주」는 고스트타입이 쓰면 전혀 다른 기술이 돼요. 남은 체력은 상대가 정리해 줍니다.',
+		mine: ['snorlax/normaliumz/thickfat/adamant/32.32.0.0.0.0/Ghost/bodyslam,earthquake,crunch,curse', 'toxtricity/throatspray/punkrock/modest/0.0.0.32.0.32/Poison/overdrive,boomburst,sludgewave,voltswitch'].map(setOf),
+		foes: ['ferrothorn/leftovers/ironbarbs/relaxed/32.0.32.0.0.0//leechseed,gyroball,protect', 'scizor/leftovers/technician/adamant/32.32.0.0.0.0//swordsdance,bulletpunch'].map(setOf) },
+	{ id: 'g10', name: '방패로 누르기', lv: 3, cat: 'gim', rule: GI, cfg: { limit: 3, p1: [{ hp: 15 }, { hp: 30 }], p2: [{}, {}] }, sol: ['move 4', 'move 2', 'switch 2', 'move 1 terastallize'], hint: '「바디프레스」는 방어가 높은 포켓몬의 무기예요. 기술과 같은 타입이 되면 더 강해지고, 먼저 쓰러진 포켓몬의 교체에는 턴이 들지 않아요.',
+		mine: ['mimikyu/lifeorb/disguise/adamant/0.32.0.0.0.32/Ghost/shadowsneak,playrough,shadowclaw,swordsdance', 'corviknight/leftovers/pressure/impish/32.0.32.0.0.0/Fighting/bodypress,irondefense,drillpeck,roost'].map(setOf),
+		foes: ['togekiss/sitrusberry/serenegrace/timid/0.0.0.32.0.32//airslash,dazzlinggleam', 'kingambit/blackglasses/defiant/adamant/32.32.0.0.0.0//suckerpunch,ironhead'].map(setOf) },
+	{ id: 'm01', name: '먼저 간 팬텀', lv: 1, cat: 'mega', rule: ME, cfg: { limit: 2, p1: [{ hp: 50 }, {}, { hp: 50 }], p2: [{}, { hp: 78 }] }, sol: ['move 3', 'switch 3', 'move 1 mega'], hint: '느린 상대 앞에서 길동무를 걸면 한 턴에 하나를 데려갈 수 있어요. 남은 상대의 약점은?',
+		mine: ['gengar/gengarite/cursedbody/timid/0.0.0.32.0.32/Ghost/shadowball,sludgebomb,destinybond,focusblast', 'sableye/sablenite/prankster/calm/32.0.0.0.32.0/Ghost/foulplay,willowisp,recover,shadowball', 'manectric/manectite/lightningrod/timid/0.0.0.32.0.32/Electric/thunderbolt,overheat,voltswitch,thunderwave'].map(setOf),
+		foes: ['corviknight/leftovers/mirrorarmor/impish/32.0.32.0.0.0//bravebird,roost', 'toxapex/blacksludge/regenerator/bold/32.0.32.0.0.0//surf,banefulbunker,recover'].map(setOf) },
+	{ id: 'm02', name: '하늘을 얻은 집게', lv: 1, cat: 'mega', rule: ME, cfg: { limit: 2, p1: [{ hp: 50 }, { hp: 50 }, {}], p2: [{ hp: 15 }, { hp: 41 }] }, sol: ['move 2', 'switch 3', 'move 1 mega'], hint: '첫 상대는 거의 쓰러져 있어요. 때리면서 교체하고, 노말 기술이 비행 타입으로 바뀌는 포켓몬에게 맡기세요.',
+		mine: ['scizor/scizorite/technician/adamant/32.32.0.0.0.0/Bug/bulletpunch,uturn,superpower,swordsdance', 'metagross/metagrossite/clearbody/jolly/0.32.0.0.0.32/Steel/meteormash,zenheadbutt,bulletpunch,earthquake', 'pinsir/pinsirite/hypercutter/adamant/0.32.0.0.0.32/Bug/return,quickattack,closecombat,swordsdance'].map(setOf),
+		foes: ['gyarados/leftovers/intimidate/jolly/0.32.0.0.0.32//dragondance,waterfall,earthquake', 'hippowdon/leftovers/sandstream/impish/32.0.32.0.0.0//slackoff,earthquake'].map(setOf) },
+	{ id: 'm03', name: '쉬지 않는 발차기', lv: 1, cat: 'mega', rule: ME, cfg: { limit: 3, p1: [{ hp: 75 }, {}, {}], p2: [{ hp: 60 }, { hp: 60 }, { hp: 80 }] }, sol: ['move 2 mega', 'move 4', 'move 2'], hint: '상대 셋을 세 턴에 쓰러뜨려야 하니 쉴 틈이 없어요. 첫 턴부터 빠르고 강해지세요.',
+		mine: ['lopunny/lopunnite/limber/jolly/0.32.0.0.0.32/Fighting/fakeout,closecombat,uturn,return', 'venusaur/venusaurite/overgrow/modest/32.0.0.32.0.0/Grass/gigadrain,sludgebomb,earthpower,synthesis', 'blastoise/blastoisinite/torrent/modest/32.0.0.32.0.0/Water/waterpulse,darkpulse,aurasphere,icebeam'].map(setOf),
+		foes: ['blissey/leftovers/naturalcure/calm/32.0.32.0.0.0//softboiled,seismictoss', 'gyarados/leftovers/intimidate/jolly/0.32.0.0.0.32//dragondance,waterfall,earthquake', 'lucario/lifeorb/innerfocus/jolly/0.32.0.0.0.32//extremespeed,closecombat'].map(setOf) },
+	{ id: 'm04', name: '비를 부르다', lv: 2, cat: 'mega', rule: ME, cfg: { limit: 3, p1: [{}, { hp: 15 }, {}], p2: [{ hp: 15 }, { hp: 49 }] }, sol: ['move 4', 'move 1 mega', 'move 1'], hint: '첫 상대는 반동으로 스스로 깎여요. 그 한 턴에 날씨를 바꾸면 물이 강해지고 발도 빨라집니다.',
+		mine: ['swampert/swampertite/torrent/adamant/32.32.0.0.0.0/Water/waterfall,earthquake,icepunch,raindance', 'medicham/medichamite/purepower/jolly/0.32.0.0.0.32/Fighting/closecombat,zenheadbutt,bulletpunch,icepunch', 'venusaur/venusaurite/overgrow/modest/32.0.0.32.0.0/Grass/gigadrain,sludgebomb,earthpower,synthesis'].map(setOf),
+		foes: ['corviknight/leftovers/mirrorarmor/impish/32.0.32.0.0.0//bravebird,roost', 'skarmory/leftovers/sturdy/impish/32.0.32.0.0.0//irondefense,bodypress,roost'].map(setOf) },
+	{ id: 'm05', name: '네 다리의 계산', lv: 2, cat: 'mega', rule: ME, cfg: { limit: 3, p1: [{ hp: 50 }, { hp: 50 }, {}], p2: [{ hp: 75 }, { hp: 78 }] }, sol: ['switch 3', 'move 1', 'move 2 mega'], hint: '두 상대의 약점을 모두 찌를 수 있는 포켓몬이 하나 있어요. 상대에게 직접 닿는 기술을 키우는 특성에도 주목하세요.',
+		mine: ['venusaur/venusaurite/overgrow/modest/32.0.0.32.0.0/Grass/gigadrain,sludgebomb,earthpower,synthesis', 'gyarados/gyaradosite/intimidate/adamant/0.32.0.0.0.32/Water/waterfall,crunch,dragondance,earthquake', 'metagross/metagrossite/clearbody/jolly/0.32.0.0.0.32/Steel/meteormash,zenheadbutt,bulletpunch,earthquake'].map(setOf),
+		foes: ['clefable/leftovers/unaware/bold/32.0.32.0.0.0//calmmind,moonblast', 'toxapex/blacksludge/regenerator/bold/32.0.32.0.0.0//surf,banefulbunker,recover'].map(setOf) },
+	{ id: 'm06', name: '두 번째 주먹', lv: 2, cat: 'mega', rule: ME, cfg: { limit: 3, p1: [{}, {}, { hp: 75 }], p2: [{ hp: 80 }, {}] }, sol: ['move 4 mega', 'move 2', 'move 3'], hint: '한 번 때릴 때 두 번 맞히면, 때릴수록 강해지는 기술도 두 배로 쌓여요.',
+		mine: ['kangaskhan/kangaskhanite/scrappy/adamant/0.32.0.0.0.32/Normal/return,suckerpunch,earthquake,poweruppunch', 'alakazam/alakazite/synchronize/timid/0.0.0.32.0.32/Psychic/psychic,shadowball,focusblast,encore', 'mawile/mawilite/intimidate/adamant/32.32.0.0.0.0/Steel/suckerpunch,playrough,ironhead,swordsdance'].map(setOf),
+		foes: ['garchomp/lifeorb/roughskin/jolly/0.32.0.0.0.32//swordsdance,earthquake,dragonclaw', 'kingambit/blackglasses/defiant/adamant/32.32.0.0.0.0//suckerpunch,ironhead'].map(setOf) },
+	{ id: 'm07', name: '가뭄의 불꽃', lv: 2, cat: 'mega', rule: ME, cfg: { limit: 3, p1: [{ hp: 50 }, { hp: 75 }, {}], p2: [{ hp: 85 }, { hp: 75 }] }, sol: ['switch 2', 'move 1', 'move 1 mega'], hint: '같은 기술로 둘을 쓰러뜨릴 수 있어요. 햇살이 두 번째 불꽃을 키웁니다.',
+		mine: ['mawile/mawilite/intimidate/adamant/32.32.0.0.0.0/Steel/suckerpunch,playrough,ironhead,swordsdance', 'charizard/charizarditey/blaze/timid/0.0.0.32.0.32/Fire/flamethrower,airslash,solarbeam,focusblast', 'diancie/diancite/clearbody/naive/0.32.0.32.0.0/Fairy/diamondstorm,moonblast,earthpower,protect'].map(setOf),
+		foes: ['corviknight/leftovers/mirrorarmor/impish/32.0.32.0.0.0//bravebird,roost', 'clefable/leftovers/unaware/bold/32.0.32.0.0.0//calmmind,moonblast'].map(setOf) },
+	{ id: 'm08', name: '큰 턱', lv: 3, cat: 'mega', rule: ME, cfg: { limit: 3, p1: [{}, { hp: 15 }, {}], p2: [{ hp: 54 }, { hp: 67 }] }, sol: ['switch 2', 'move 1 mega', 'move 2'], hint: '위협으로 상대의 공격을 낮추며 들어가, 남은 체력을 아끼세요. 공격력이 두 배가 되는 특성은 누구의 것일까요?',
+		mine: ['swampert/swampertite/torrent/adamant/32.32.0.0.0.0/Water/waterfall,earthquake,icepunch,raindance', 'mawile/mawilite/intimidate/adamant/32.32.0.0.0.0/Steel/suckerpunch,playrough,ironhead,swordsdance', 'medicham/medichamite/purepower/jolly/0.32.0.0.0.32/Fighting/closecombat,zenheadbutt,bulletpunch,icepunch'].map(setOf),
+		foes: ['gyarados/leftovers/intimidate/jolly/0.32.0.0.0.32//dragondance,waterfall,earthquake', 'clefable/leftovers/unaware/bold/32.0.32.0.0.0//calmmind,moonblast'].map(setOf) },
+	{ id: 'm09', name: '마지막 파동', lv: 3, cat: 'mega', rule: ME, cfg: { limit: 3, p1: [{ hp: 50 }, { hp: 15 }, { hp: 50 }], p2: [{}, {}] }, sol: ['switch 3', 'move 3', 'switch 2', 'move 1 mega'], hint: '체력이 거의 없어도 쓰러뜨리고 끝내면 됩니다. 「파동」이 붙은 기술을 키우는 특성을 찾아보세요. 앞길은 다른 포켓몬이 열어 줘야 해요.',
+		mine: ['medicham/medichamite/purepower/jolly/0.32.0.0.0.32/Fighting/closecombat,zenheadbutt,bulletpunch,icepunch', 'blastoise/blastoisinite/torrent/modest/32.0.0.32.0.0/Water/waterpulse,darkpulse,aurasphere,icebeam', 'gengar/gengarite/cursedbody/timid/0.0.0.32.0.32/Ghost/shadowball,sludgebomb,destinybond,focusblast'].map(setOf),
+		foes: ['heatran/leftovers/flashfire/modest/0.0.0.32.0.32//protect,lavaplume,earthpower', 'hippowdon/leftovers/sandstream/impish/32.0.32.0.0.0//slackoff,earthquake'].map(setOf) },
+	{ id: 'm10', name: '다섯 발의 바위', lv: 3, cat: 'mega', rule: ME, cfg: { limit: 3, p1: [{}, { hp: 50 }, {}], p2: [{ hp: 80 }, { hp: 80 }] }, sol: ['switch 2', 'move 1', 'move 2 mega'], hint: '탈은 첫 발만 막아 줘요. 연속기를 끝까지 맞히는 특성이라면?',
+		mine: ['kangaskhan/kangaskhanite/scrappy/adamant/0.32.0.0.0.32/Normal/return,suckerpunch,earthquake,poweruppunch', 'heracross/heracronite/guts/adamant/0.32.0.0.0.32/Fighting/closecombat,rockblast,pinmissile,swordsdance', 'venusaur/venusaurite/overgrow/modest/32.0.0.32.0.0/Grass/gigadrain,sludgebomb,earthpower,synthesis'].map(setOf),
+		foes: ['heatran/leftovers/flashfire/modest/0.0.0.32.0.32//protect,lavaplume,earthpower', 'mimikyu/lifeorb/disguise/jolly/0.32.0.0.0.32//swordsdance,shadowsneak,playrough'].map(setOf) },
 ];
 
 /** 문제의 시작 상태 그대로 배틀을 엶 (문제 보기·정답 풀이·풀이기) */

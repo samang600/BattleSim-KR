@@ -74,7 +74,7 @@ function Card({ st, rec, set, mode }: any) {
 }
 
 function Achievements({ st: st0 }: any) {
-	const cats: AchCat[] = ['배틀', '기믹', '타입', '시설', '네임드', '랭크', '도전', '수집', ...(CHAMP_ON ? ['챔피언스' as AchCat] : []), '플래티넘', '숨김'];
+	const cats: AchCat[] = ['배틀', '기믹', '타입', '시설', '네임드', '랭크', '도전', '수집', ...(CHAMP_ON ? ['챔피언스' as AchCat] : []), ...(ACHIEVEMENTS.some(a => a.cat === '퍼즐') ? ['퍼즐' as AchCat] : []), '플래티넘', '숨김'];
 	const [cat, setCat] = useState<AchCat>('배틀');
 	const w = useWallet();   // 보상을 받으면 다시 그림
 	const st = loadStats();

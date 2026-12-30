@@ -136,7 +136,7 @@ export function analyze(setup: any, battle: any, win: boolean): BattleFacts & { 
 }
 
 onBattleEnd((setup, battle, win) => {
-	if (setup.replay || setup.cheat) return;   // 리플레이·치트는 통계에 넣지 않음
+	if (setup.replay || setup.cheat || setup.puzzle) return;   // 리플레이·치트·배틀 퍼즐(정답 재생 포함)은 통계에 넣지 않음
 	const f = analyze(setup, battle, win);
 	const n1 = setup.p1?.team?.length || 0, n2 = setup.p2?.team?.length || 0;
 	updateStats(s => {
@@ -171,7 +171,7 @@ onBattleEnd((setup, battle, win) => {
 });
 
 // ───────── 업적 ─────────
-export type AchCat = '배틀' | '기믹' | '타입' | '시설' | '네임드' | '랭크' | '도전' | '수집' | '챔피언스' | '플래티넘' | '숨김';
+export type AchCat = '배틀' | '기믹' | '타입' | '시설' | '네임드' | '랭크' | '도전' | '수집' | '챔피언스' | '퍼즐' | '플래티넘' | '숨김';
 /** 챔피언스 모드의 업적·칭호·꾸미기를 보여 줌 */
 export const CHAMP_ON = true;   // v2.84 부터 정식 공개
 /** 챔피언스 모드의 저장 (업적·칭호 조건용, 읽기만) */

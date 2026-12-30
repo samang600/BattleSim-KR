@@ -4484,3 +4484,6 @@ ul.ps-help li { padding-left: 10px; position: relative; } ul.ps-help li::before 
 .pz-bar { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; padding: 2px 4px 2px 8px; font-size: 13px; color: #fff; background: #141c2e; border: 2px solid #f0b020; }
 .pz-bar b { flex: none; font-weight: normal; } .pz-bar b i { font-style: normal; font-size: 16px; color: #ffd84a; } .pz-bar span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #b4c2d8; } .pz-bar em { font-style: normal; color: #ff9a8a; }
 .pz-bar .btn { flex: none; display: flex; align-items: center; justify-content: center; padding: 4px 8px; min-width: 0; font-size: 12px; }
+.pz-cat { margin: 4px 3px; padding: 6px 8px; font-size: 12px; line-height: 1.5; color: #dfe8f8; background: rgba(10, 15, 24, .8); border: 2px solid #2a3442; } .pz-cat b { margin-right: 4px; font-weight: normal; color: #ffd84a; }
+.pz-cats button { flex-direction: column; gap: 2px; } .pz-cats button small { font-size: 11px; opacity: .85; } .pz-sec small { font-size: 11px; color: #9fb0c8; }
+.pz-mon-info .pz-mega { display: flex; align-items: center; gap: 4px; color: #f0a8f0; }

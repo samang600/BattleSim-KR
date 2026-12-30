@@ -1,5 +1,6 @@
 /** 배틀 화면 */
 import type { PuzzleCfg } from '../puzzle-rules';
+import { puzzlePreview } from '../puzzle-sim';
 import { h, Fragment } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Session } from '../engine';
@@ -1397,6 +1398,7 @@ function typeTint(type: string) {
 	/** 정확한 예상 데미지: 배틀을 복제해 고른 기믹(메가진화·테라스탈·다이맥스·Z기술)을 적용한 뒤 엔진의 데미지 계산(날씨·필드·특성·도구·벽·랭크 모두 반영)으로 최소~최대.
 	 *  원래 배틀의 난수는 건드리지 않음. 같은 턴·기믹이면 결과를 기억해 둠 */
 	const dmgCacheRef = useRef<{ key: string; ser: any; res: Map<string, string> }>({ key: '', ser: null, res: new Map() });
+	const pzCache = useRef<{ key: string; res: { [id: string]: string } }>({ key: '', res: {} });
 	const exactDamage = (b: any, moveId: string, moveIdx: number, targetSide: 'p1' | 'p2', tslot: number, nTargets: number): string | null => {
 		const key = `${b.turn}|${b.p1.activeRequest?.rqid ?? ''}|${slotIdx}|${gimmick}`;
 		const cache = dmgCacheRef.current;
@@ -1418,7 +1420,7 @@ function typeTint(type: string) {
 			let am: any = c.dex.getActiveMove(moveId);
 			if (cu.volatiles['dynamax']) am = c.actions.getActiveMaxMove(am, cu);
 			else if (gimmick === 'zmove' && activeReq?.canZMove?.[moveIdx]) am = c.actions.getActiveZMove(am, cu) || am;
-			if (!setup.puzzle || am.willCrit !== true) am.willCrit = false; if (setup.puzzle) am.hit = 1;
+			am.willCrit = false;
 			c.activeMove = am; c.activePokemon = cu; c.activeTarget = ct;
 			c.singleEvent('ModifyType', am, null, cu, ct, am, am);
 			c.singleEvent('ModifyMove', am, null, cu, ct, am, am);
@@ -1433,15 +1435,6 @@ function typeTint(type: string) {
 			let min = Math.floor(max * 0.85);
 			const mh = am.multihit; if (mh) { const [a, z] = Array.isArray(mh) ? mh : [mh, mh]; min *= a; max *= z; }
 			const hp = ct.hp, mhp = ct.maxhp || 1;
-			if (setup.puzzle) {   // 퍼즐: 난수가 없으므로 정확한 값과 남는 체력을 보여 줌
-				const breaks = cu.hasAbility?.(['moldbreaker', 'teravolt', 'turboblaze']);
-				// 여러 번 때리는 기술: 최소 횟수만큼 한 대씩 다시 계산 (트리플악셀처럼 갈수록 세지는 것 포함)
-				const hits = Array.isArray(am.multihit) ? am.multihit[0] : am.multihit || 1;
-				if (hits > 1) { max = 0; for (let i = 1; i <= hits; i++) { am.hit = i; const d = c.actions.getDamage(cu, ct, am, true); max += typeof d === 'number' ? d : 0; } }
-				const holds = hits === 1 && hp === mhp && max >= hp && (ct.hasItem('focussash') || (ct.hasAbility('sturdy') && !breaks));
-				out = ct.hasAbility('disguise') && ct.species.id === 'mimikyu' && !breaks ? '탈이 막음' : holds ? '1 남음' : max >= hp ? 'KO 확정' : `${max} (남음 ${hp - max})`;
-				cache.res.set(k2, out); return out;
-			}
 			const p0 = Math.max(1, Math.floor(min / mhp * 100)), p1 = Math.max(1, Math.floor(max / mhp * 100));
 			out = min >= hp ? 'KO 확정' : max >= hp ? `${p0}%~KO` : p0 === p1 ? `약 ${p0}%` : `${p0}~${p1}%`;
 		} catch (e) { out = null; }
@@ -1455,6 +1448,12 @@ function typeTint(type: string) {
 		const user = b.p1.active[slotIdx]; if (!user) return '';
 		const targets = slot !== undefined ? [b[targetSide].active[slot]] : b.p2.active.filter((x: any) => x && !x.fainted);
 		const mv = b.dex.moves.get(m.id);
+		if (setup.puzzle) {   // 퍼즐: 이 선택으로 이번 턴을 실제로 돌려 본 결과 (puzzle-sim.ts)
+			if (!mv || mv.category === 'Status' && gimmick !== 'dynamax') return '';
+			const past = sessionRef.current!.record.p1, i = (activeReq?.moves || []).findIndex((x: any) => x.id === m.id), key = past.join() + '|' + gimmick, c = pzCache.current;
+			if (c.key !== key) { c.key = key; c.res = {}; }
+			return c.res[m.id] ??= (() => { try { return puzzlePreview({ ruleId: setup.ruleId, cfg: setup.puzzle!, mine: setup.p1.team, foes: setup.p2.team }, past, `move ${i + 1}${gimmick ? ' ' + gimmick : ''}`); } catch { return ''; } })();
+		}
 		if (!mv || (mv.category === 'Status' && gimmick !== 'zmove' && gimmick !== 'dynamax') || !targets.length || !targets[0]) return '';
 		// 일루전으로 둔갑한 상대는 정체가 드러나지 않게 예전 방식(보이는 모습 기준)으로
 		if (!targets[0].illusion) {
