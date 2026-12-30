@@ -35,6 +35,8 @@ export interface SessionConfig {
 	remote?: boolean;
 	/** 배틀 퍼즐: 운을 없앤 규칙·제한 턴·시작 상태 (puzzle-rules.ts) */
 	puzzle?: PuzzleCfg;
+	/** 커스텀 도감 맞추기를 건너뜀 — 같은 배틀을 되풀이해 여는 퍼즐의 예상 데미지·풀이기 (앞서 연 배틀이 이미 맞춰 둠) */
+	quick?: boolean;
 	/** 시나리오: 내 팀의 시작 상태 (팀 순서대로). hp = 남은 체력 비율(0 = 기절), pp = 기술별 남은 PP. 없으면 가득 */
 	p1State?: ({ hp?: number; pp?: { [move: string]: number } } | undefined)[];
 }
@@ -89,7 +91,7 @@ export class Session {
 		const formatid = `gen${cfg.gen}kr${cfg.doubles ? 'doubles' : 'singles'}${cfg.inverse ? 'inverse' : ''}${this.rule.mod === 'gen9' ? '' : this.rule.mod}`;
 		this.seed = cfg.seed || [0, 0, 0, 0].map(() => Math.floor(Math.random() * 0x10000)) as [number, number, number, number];
 		// 커스텀 포켓몬: 이미 읽어 둔 도감(모드마다)에도 지금 내용으로 넣고, 예전 내용이 남은 캐시는 지움
-		for (const d of Object.values((Dex as any).dexes) as any[]) {
+		if (!cfg.quick) for (const d of Object.values((Dex as any).dexes) as any[]) {
 			const P = d.dataCache?.Pokedex; if (!P) continue;
 			for (const id of Object.keys(P)) if (/^fakemon\d+$/.test(id) && !FAKEMON_DEX[id]) { delete P[id]; d.species.speciesCache.delete(id); }
 			for (const id in FAKEMON_DEX) { P[id] = FAKEMON_DEX[id]; d.species.speciesCache.delete(id); }

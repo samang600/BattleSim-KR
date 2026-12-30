@@ -5,7 +5,7 @@ import { toSimTeam, type PSet } from './sets';
 import type { PuzzleCfg } from './puzzle-rules';
 
 export function puzzlePreview(z: { ruleId?: string; cfg: PuzzleCfg; mine: PSet[]; foes: PSet[] }, past: string[], choice: string): string {
-	const s = new Session({ gen: 9 as any, doubles: false, aiSkill: 1, seed: [1, 2, 3, 4], ruleId: z.ruleId, puzzle: z.cfg,
+	const s = new Session({ gen: 9 as any, doubles: false, aiSkill: 1, seed: [1, 2, 3, 4], ruleId: z.ruleId, puzzle: z.cfg, quick: true,
 		p1: { name: '나', team: toSimTeam(z.mine) as any }, p2: { name: '상대', team: toSimTeam(z.foes) as any } });
 	s.start();
 	for (const c of past) if (!s.choose(c)) return '';
