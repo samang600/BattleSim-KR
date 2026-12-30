@@ -11,9 +11,8 @@ import { ITEMS, earnBP } from './rewards';
 import { speciesKo, moveKo, itemKo, abilityKo, typeKo } from './data';
 import { PUZZLES, openPuzzle, type Puzzle } from './puzzle-data';
 
-declare const __DEV_BUILD__: boolean;
-/** 개발자 빌드 전용 (시험 중) */
-export const PUZZLE_ON = typeof __DEV_BUILD__ !== 'undefined' && __DEV_BUILD__;
+/** v2.99.0 부터 정식 */
+export const PUZZLE_ON = true;
 
 /** 저장 `puzzle`: 문제마다 도전한 횟수 · 풀었는지 · 정답을 보고 풀었는지 (난이도 보너스는 `_lv난이도` 칸) */
 interface Rec { n: number; ok?: boolean; peek?: boolean; /** 첫 도전에 풀었음 */ first?: boolean; /** 해결 BP 를 받음 */ paid?: boolean }

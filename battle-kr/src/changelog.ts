@@ -6,6 +6,9 @@ declare const __APP_VERSION__: string;
 export const APP_VERSION: string = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0';
 
 export const CHANGELOG: Change[] = [
+	{ ver: '2.99.0', date: '2026-12-30', title: '배틀 퍼즐', items: [
+		['new', '아케이드 모드에 「배틀 퍼즐」이 생겼어요. 운이 전혀 없는 배틀에서 정해진 턴 안에 이기는 수를 찾는 58문제 (쉬움·보통·어려움)예요. 풀면 BP를 받고, 전용 업적과 칭호도 있어요.'],
+	] },
 	{ ver: '2.98.1', date: '2026-12-18', title: '쇼다운 모드: 팀 고르기에서 바로 팀 만들기', items: [
 		['up', '쇼다운 모드의 팀 고르기 화면에서 새 팀을 만들거나 팀을 바로 편집할 수 있어요.'],
 	] },
