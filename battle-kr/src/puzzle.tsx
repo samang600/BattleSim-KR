@@ -51,19 +51,28 @@ function Board({ z }: { z: Puzzle }) {
 }
 const RuleList = () => <ul class="pz-rules">{RULES.map(r => <li>{r}</li>)}</ul>;
 
-/** 정답을 글로: 실제로 배틀을 돌려 턴마다 무엇을 하는지 적음 */
-function solution(z: Puzzle): string[] {
-	const s = openPuzzle(z), out: string[] = [];
+/** 정답을 글로: 실제로 배틀을 돌려 턴마다 내 선택과, 그 턴에 일어난 일(상대 행동·쓰러짐·등장)을 순서대로 적음 */
+function solution(z: Puzzle): { pick: string; ev: { t: string; foe: boolean }[] }[] {
+	const s = openPuzzle(z), out: { pick: string; ev: { t: string; foe: boolean }[] }[] = [];
 	for (const c of z.sol) {
 		const req: any = s.p1Request, m = /^(move|switch) (\d)/.exec(c); if (!m) break;
-		const turn = `${s.battle.turn}턴`, who = s.battle.p1.active[0]?.name || '';
-		out.push(m[1] === 'move' ? `${turn}: ${who} — ${/tera/.test(c) ? '테라스탈 + ' : ''}${moveKo(req.active[0].moves[+m[2] - 1].move)}` : `${req.forceSwitch ? '이어서' : turn}: ${req.side.pokemon[+m[2] - 1].ident.slice(4)}(으)로 교체`);
-		if (!s.choose(c)) break;
+		const turn = `${s.battle.turn}턴`;
+		const pick = m[1] === 'move' ? `${turn}: ${/tera/.test(c) ? '테라스탈 + ' : ''}${moveKo(req.active[0].moves[+m[2] - 1].move)}` : `${req.forceSwitch ? '이어서' : turn}: ${req.side.pokemon[+m[2] - 1].ident.slice(4)}(으)로 교체`;
+		const lines = s.choose(c); if (!lines) break;
+		const ev: { t: string; foe: boolean }[] = [];
+		for (const l of lines) {
+			const [, k, who = '', x = ''] = l.split('|'), foe = who.startsWith('p2'), n = who.slice(5);
+			if (k === 'move') ev.push({ foe, t: `${n}의 ${moveKo(x)}` });
+			else if ((k === '-fail' || k === '-immune' || k === 'cant') && ev.length) ev[ev.length - 1].t += k === '-immune' ? ' (효과 없음)' : k === '-fail' ? ' (실패)' : '';
+			else if (k === 'faint') ev.push({ foe, t: `${n} 쓰러짐` });
+			else if (k === 'switch') ev.push({ foe, t: `${n} 등장` });
+		}
+		out.push({ pick, ev });
 	}
 	return out;
 }
 
-function PuzzleIntro({ z, onGo, onBack }: { z: Puzzle; onGo: () => void; onBack: () => void }) {
+function PuzzleIntro({ z, onGo, onShow, onBack }: { z: Puzzle; onGo: () => void; /** 정답을 배틀 화면으로 재생 */ onShow: () => void; onBack: () => void }) {
 	const [open, setOpen] = useState<'' | 'rule' | 'hint' | 'sol'>('');
 	const r = loadRec()[z.id], can = !!r?.ok || (r?.n || 0) >= PEEK_AT;
 	const tab = (k: 'rule' | 'hint' | 'sol', l: string, off = false) => <button class={open === k ? 'on' : ''} disabled={off} onClick={() => { if (k === 'sol' && !r?.ok) upd(z.id, x => { x.peek = true; }); setOpen(open === k ? '' : k); }}>{l}</button>;
@@ -73,7 +82,8 @@ function PuzzleIntro({ z, onGo, onBack }: { z: Puzzle; onGo: () => void; onBack:
 		<div class="seg pz-tabs">{tab('rule', '규칙')}{tab('hint', '힌트')}{tab('sol', can ? '정답' : `정답 (${Math.min(PEEK_AT, r?.n || 0)}/${PEEK_AT})`, !can)}</div>
 		{open === 'rule' && <RuleList />}
 		{open === 'hint' && <p class="pz-note">{z.hint}</p>}
-		{open === 'sol' && <ol class="pz-note sol">{solution(z).map(x => <li>{x}</li>)}</ol>}
+		{open === 'sol' && <div class="pz-note sol">{solution(z).map(x => <div><b>{x.pick}</b><small>{x.ev.map((e, i) => <>{i > 0 && ' ▸ '}<span class={e.foe ? 'foe' : ''}>{e.t}</span></>)}</small></div>)}
+			<button class="btn small" onClick={onShow}>정답을 배틀로 보기</button></div>}
 		<button class="btn primary big pz-go" onClick={onGo}>도전</button>
 	</Screen>;
 }
@@ -98,11 +108,14 @@ export async function runPuzzles() {
 		if (z === BACK) return;
 		puzzle: while (true) {
 			const cur = z as Puzzle;
-			if (!(await ask<boolean>(r => <PuzzleIntro z={cur} onGo={() => r(true)} onBack={() => r(false)} />))) break;
+			const act0 = await ask<'go' | 'show' | 'back'>(r => <PuzzleIntro z={cur} onGo={() => r('go')} onShow={() => r('show')} onBack={() => r('back')} />);
+			if (act0 === 'back') break;
 			while (true) {
-				const res = await battle({ gen: 9 as any, doubles: false, aiSkill: 1, noRecord: true, ruleId: cur.rule, puzzle: cur.cfg, puzzleInfo: () => <><p class="pz-note">{cur.cfg.limit}턴 안에 모두 쓰러뜨리세요</p><Board z={cur} /><RuleList /></>,
+				let step = 0;
+				const res = await battle({ ...(act0 === 'show' ? { auto: () => cur.sol[step++] || null, autoMsg: '정답을 보는 중…' } : {}), gen: 9 as any, doubles: false, aiSkill: 1, noRecord: true, ruleId: cur.rule, puzzle: cur.cfg, puzzleInfo: () => <><p class="pz-note">{cur.cfg.limit}턴 안에 모두 쓰러뜨리세요</p><Board z={cur} /><RuleList /></>,
 					label: `퍼즐 ${PUZZLES.indexOf(cur) + 1}`, bg: 'factory',
 					p1: { name: playerName(), team: cur.mine.map(cloneSet), sprite: playerSprite() }, p2: { name: '상대', team: cur.foes.map(cloneSet), sprite: 'scientist' } });
+				if (act0 === 'show') { if (res.retry) continue; continue puzzle; }   // 정답 재생: 도전 횟수·해결에 넣지 않음
 				upd(cur.id, r => { r.n++; if (res.win) r.ok = true; });
 				if (res.retry) continue;
 				const next = PUZZLES[PUZZLES.indexOf(cur) + 1];
